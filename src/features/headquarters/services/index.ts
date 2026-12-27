@@ -1,8 +1,9 @@
 
-import type { Headquarters } from "@/types/headquarters";
+import type { HeadquarterClosure, Headquarters } from "@/types/headquarters";
+import type { CreateHeadquarterClosurePayload } from "@/types/apiTypes";
 
 // FAKE DATA
-import { mockDelay, mockHeadquarters } from "@/utils/fakeData";
+import { mockDelay, mockHeadquarterClosures, mockHeadquarters } from "@/utils/fakeData";
 import { AddUpdateHeadquartersData } from "../schemas/AddUpdateHeadquartersSchema";
 import { getDateInfo } from "@/utils/dates";
 
@@ -106,6 +107,39 @@ export const HeadquartersActionService = {
         } catch (error) {
             console.error('update staff ==>', error);
             throw error;
+        }
+    },
+
+    getHeadquarterClosures: async function (idHeadquarter: string): Promise<HeadquarterClosure[]> {
+        await mockDelay(200);
+        return mockHeadquarterClosures
+            .filter((c) => c.idHeadquarter === idHeadquarter)
+            .sort((a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime());
+    },
+
+    createHeadquarterClosure: async function (
+        payload: CreateHeadquarterClosurePayload
+    ): Promise<HeadquarterClosure> {
+        await mockDelay(300);
+        if (new Date(payload.endsAt) <= new Date(payload.startsAt)) {
+            throw new Error("La fecha de fin debe ser posterior a la de inicio");
+        }
+        const now = getDateInfo().iso;
+        const entry: HeadquarterClosure = {
+            ...payload,
+            id: crypto.randomUUID(),
+            createdAt: now,
+            updatedAt: now,
+        };
+        mockHeadquarterClosures.unshift(entry);
+        return entry;
+    },
+
+    deleteHeadquarterClosure: async function (idClosure: string): Promise<void> {
+        await mockDelay(200);
+        const idx = mockHeadquarterClosures.findIndex((c) => c.id === idClosure);
+        if (idx !== -1) {
+            mockHeadquarterClosures.splice(idx, 1);
         }
     },
 

@@ -80,6 +80,7 @@ export const PAYMENT_METHOD = [
 ] as const;
 
 export const ROLE_SYSTEM = [
+    "owner",
     "administrator",
     "employee",
     "receptionist",
@@ -124,6 +125,7 @@ export const SYSTEM_PERMISSIONS = [
 
 // ============================================== PERMISOS DEFAULT POR ROL  y CONSTANTES SIMPLES
 export const DEFAULT_HERO_IMAGE = "/images/default-headquarter.webp";
+export const PERMISSIONS_OWNER: SystemPermission[] = [...SYSTEM_PERMISSIONS];
 export const PERMISSIONS_ADMIN: SystemPermission[] = [...SYSTEM_PERMISSIONS];
 export const PERMISSIONS_EMPLOYEE: SystemPermission[] = [
     // Clientes / Pacientes
@@ -171,6 +173,8 @@ export const ROUTES_LINKS = {
     // AUTH
     signin_route: `${PREFIX_PATH_AUTH}/signin`,
     signup_route: `${PREFIX_PATH_AUTH}/signup`,
+    forgot_password_route: `${PREFIX_PATH_AUTH}/forgot-password`,
+    reset_password_route: `${PREFIX_PATH_AUTH}/reset-password`,
     // PANEL ADMIN
     overlay_route: `${PREFIX_PATH_ADMIN}/overlay`,
     admin_route: `${PREFIX_PATH_ADMIN}`,

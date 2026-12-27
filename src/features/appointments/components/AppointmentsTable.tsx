@@ -76,7 +76,10 @@ const STATUS_BADGE_COLOR: Record<
 
 const AppointmentsBoard: React.FC = () => {
     const { currentHeadquarter } = useHeadquarterStore();
-    const { userInfo } = useUserStore();
+    const { userInfo, hasPermission } = useUserStore();
+    const canCreate = hasPermission("appointments:create");
+    const canUpdate = hasPermission("appointments:update");
+    const canDelete = hasPermission("appointments:delete");
     const { updateAddParam, deleteParam, getParam } = useParamsUrl();
     const { page, limit, paginationInfo, setPage, setPaginationInfo } = usePagination({
         initLimit: 10,
@@ -294,15 +297,17 @@ const AppointmentsBoard: React.FC = () => {
                         </div>
 
                         {/* Botón nueva cita */}
-                        <button
-                            type="button"
-                            onClick={() => handleOpenCreate()}
-                            className="inline-flex items-center gap-1.5 py-2 px-3 rounded-lg text-xs font-medium bg-brand dark:bg-brand-dark text-gray-light hover:bg-brand-dark dark:hover:bg-brand/30 transition cursor-pointer"
-                            aria-label="Agendar nueva cita"
-                        >
-                            <Plus className="size-3.5" />
-                            Nueva Cita
-                        </button>
+                        {canCreate && (
+                            <button
+                                type="button"
+                                onClick={() => handleOpenCreate()}
+                                className="inline-flex items-center gap-1.5 py-2 px-3 rounded-lg text-xs font-medium bg-brand dark:bg-brand-dark text-gray-light hover:bg-brand-dark dark:hover:bg-brand/30 transition cursor-pointer"
+                                aria-label="Agendar nueva cita"
+                            >
+                                <Plus className="size-3.5" />
+                                Nueva Cita
+                            </button>
+                        )}
                     </div>
                 </div>
 
@@ -465,10 +470,12 @@ const AppointmentsBoard: React.FC = () => {
                                                     {/* 6. Acciones */}
                                                     <TableCell className="px-5 py-4 text-right whitespace-nowrap">
                                                         <ButtonsActions
-                                                            editFunction={() => handleOpenEdit(appointment)}
+                                                            editFunction={canUpdate ? () => handleOpenEdit(appointment) : undefined}
                                                             editTooltip="Editar cita"
-                                                            deleteFunction={() =>
-                                                                handleDeleteAppointment(appointment.id)
+                                                            deleteFunction={
+                                                                canDelete
+                                                                    ? () => handleDeleteAppointment(appointment.id)
+                                                                    : undefined
                                                             }
                                                             deleteTooltip="Eliminar cita"
                                                         />

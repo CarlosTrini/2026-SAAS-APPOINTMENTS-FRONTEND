@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -52,8 +52,13 @@ import {
 } from "@/utils/systemCatalogs";
 
 const ProfileContent = () => {
-    // STATES
+    // STATES & REFS
     const [showPassword, setShowPassword] = useState(false);
+    const [actionFeedback, setActionFeedback] = useState<{
+        variant: "success" | "error";
+        message: string;
+    } | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     // STORES
     const { userInfo, setUserInfo } = useUserStore();
@@ -98,6 +103,61 @@ const ProfileContent = () => {
         },
         onError: (err) => {
             console.error("ERROR AL ACTUALIZAR PERFIL ==>", err);
+        },
+    });
+
+    const { mutate: handleVerifyEmail, isPending: isPendingVerify } = useMutation({
+        mutationKey: ["profile-verify-email", userInfo?.id],
+        mutationFn: () => ProfileActionService.verifyMyEmail(userInfo?.id || ""),
+        onSuccess: (updatedProfile) => {
+            if (userInfo) {
+                setUserInfo({
+                    ...userInfo,
+                    emailVerified: updatedProfile.emailVerified,
+                });
+            }
+            queryClient.invalidateQueries({ queryKey: ["profile-view-data", userInfo?.id] });
+            setActionFeedback({
+                variant: "success",
+                message: "Tu correo electrónico ha sido verificado correctamente.",
+            });
+        },
+        onError: (err) => {
+            setActionFeedback({
+                variant: "error",
+                message:
+                    err instanceof Error ? err.message : "No se pudo verificar tu correo.",
+            });
+        },
+    });
+
+    const { mutate: handleUpdateAvatar, isPending: isPendingAvatar } = useMutation({
+        mutationKey: ["profile-update-avatar", userInfo?.id],
+        mutationFn: (imageUrl: string) =>
+            ProfileActionService.updateMyAvatar(userInfo?.id || "", imageUrl),
+        onSuccess: (updatedProfile) => {
+            if (userInfo) {
+                setUserInfo({
+                    ...userInfo,
+                    image: updatedProfile.image,
+                });
+            }
+            setValue("image", updatedProfile.image || "", { shouldDirty: false });
+            queryClient.invalidateQueries({ queryKey: ["profile-view-data", userInfo?.id] });
+            queryClient.invalidateQueries({ queryKey: ["staff-table"] });
+            setActionFeedback({
+                variant: "success",
+                message: "Tu foto de perfil se actualizó correctamente.",
+            });
+        },
+        onError: (err) => {
+            setActionFeedback({
+                variant: "error",
+                message:
+                    err instanceof Error
+                        ? err.message
+                        : "No se pudo actualizar tu foto de perfil.",
+            });
         },
     });
 
@@ -164,6 +224,35 @@ const ProfileContent = () => {
         reset(mapProfileToFormValues(profileInfo));
     };
 
+    const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+            setActionFeedback({
+                variant: "error",
+                message: "Selecciona un archivo de imagen válido (JPG, PNG o WebP).",
+            });
+            return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+            setActionFeedback({
+                variant: "error",
+                message: "La imagen no debe superar los 2 MB.",
+            });
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+            if (typeof reader.result === "string") {
+                handleUpdateAvatar(reader.result);
+            }
+        };
+        reader.readAsDataURL(file);
+    };
+
     // RENDER PRINCIPAL
     return (
         <>
@@ -193,14 +282,27 @@ const ProfileContent = () => {
                                             size="xxlarge"
                                         />
                                     </div>
-                                    {/* Botón mock para editar foto de perfil */}
+                                    {/* Input oculto y botón para editar foto de perfil */}
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/webp"
+                                        onChange={handleAvatarFileChange}
+                                        className="hidden"
+                                    />
                                     <button
                                         type="button"
+                                        disabled={isPendingAvatar}
+                                        onClick={() => fileInputRef.current?.click()}
                                         aria-label="Editar foto de perfil"
                                         title="Cambiar foto de perfil"
-                                        className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full bg-brand text-light shadow-theme-sm ring-2 ring-light dark:ring-gray-dark hover:bg-brand-dark transition-colors cursor-pointer"
+                                        className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full bg-brand text-light shadow-theme-sm ring-2 ring-light dark:ring-gray-dark hover:bg-brand-dark disabled:opacity-60 transition-colors cursor-pointer"
                                     >
-                                        <Pencil className="size-3.5" />
+                                        {isPendingAvatar ? (
+                                            <Loader2 className="size-3.5 animate-spin" />
+                                        ) : (
+                                            <Pencil className="size-3.5" />
+                                        )}
                                     </button>
                                 </div>
 
@@ -234,9 +336,11 @@ const ProfileContent = () => {
                                             Correo no verificado
                                             <button
                                                 type="button"
-                                                className="font-semibold underline underline-offset-2 text-brand dark:text-brand-light hover:opacity-80 cursor-pointer"
+                                                disabled={isPendingVerify}
+                                                onClick={() => handleVerifyEmail()}
+                                                className="font-semibold underline underline-offset-2 text-brand dark:text-brand-light hover:opacity-80 disabled:opacity-50 cursor-pointer"
                                             >
-                                                Verificar
+                                                {isPendingVerify ? "Verificando..." : "Verificar"}
                                             </button>
                                         </span>
                                     )}
@@ -601,12 +705,24 @@ const ProfileContent = () => {
                         <ProfileSidebar
                             profile={profileInfo}
                             currentHeadquarterName={currentHeadquarter?.name}
+                            onVerifyEmail={() => handleVerifyEmail()}
+                            isPendingVerify={isPendingVerify}
                         />
                     </div>
                 )}
             </Fallback>
 
             {/* ALERTS DE ERROR O ÉXITO */}
+            {actionFeedback && (
+                <Alert
+                    title={actionFeedback.variant === "success" ? "¡Listo!" : "¡Ups!"}
+                    message={actionFeedback.message}
+                    variant={actionFeedback.variant}
+                    timer={2500}
+                    position="bottom-right"
+                    onClose={() => setActionFeedback(null)}
+                />
+            )}
             {isErrorUpdate && (
                 <Alert
                     title="¡Ups!"

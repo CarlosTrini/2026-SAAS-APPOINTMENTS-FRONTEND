@@ -48,7 +48,10 @@ const HeadquartersCards: React.FC = () => {
     // HOOKS
     const { updateAddParam, deleteParam, getParam } = useParamsUrl();
     const { currentHeadquarter } = useHeadquarterStore();
-    const { userInfo } = useUserStore();
+    const { userInfo, hasPermission } = useUserStore();
+    const canCreate = hasPermission("headquarters:create");
+    const canUpdate = hasPermission("headquarters:update");
+    const canDelete = hasPermission("headquarters:delete");
 
     // STATES
     const [searchTerm, setSearchTerm] = useState(getParam('search') || '');
@@ -153,15 +156,17 @@ const HeadquartersCards: React.FC = () => {
                 </div>
 
                 {/* Botón Nueva Sede */}
-                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                    <Link
-                        href={ROUTES_LINKS.headquarter_new_route}
-                        className="flex items-center gap-1.5 py-1.5 px-2 rounded-lg text-xs bg-brand dark:bg-brand-dark text-gray-light hover:bg-brand-dark dark:hover:bg-brand/30 transition cursor-pointer"
-                        aria-label="Agregar nueva sede"
-                    >
-                        <Building className="size-3" />Añadir sede
-                    </Link>
-                </div>
+                {canCreate && (
+                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                        <Link
+                            href={ROUTES_LINKS.headquarter_new_route}
+                            className="flex items-center gap-1.5 py-1.5 px-2 rounded-lg text-xs bg-brand dark:bg-brand-dark text-gray-light hover:bg-brand-dark dark:hover:bg-brand/30 transition cursor-pointer"
+                            aria-label="Agregar nueva sede"
+                        >
+                            <Building className="size-3" />Añadir sede
+                        </Link>
+                    </div>
+                )}
 
             </div>
             <div className="text-center">
@@ -394,12 +399,14 @@ const HeadquartersCards: React.FC = () => {
                                                 </div>
                                             </div>
 
-                                            <ButtonsActions
-                                                editHref={`${ROUTES_LINKS.headquarter_edit_route(hq.id)}`}
-                                                deleteFunction={() => handleDeleteHq(hq.id)}
-                                                editTooltip="Editar sede"
-                                                deleteTooltip="Eliminar sede"
-                                            />
+                                            {(canUpdate || canDelete) && (
+                                                <ButtonsActions
+                                                    editHref={canUpdate ? `${ROUTES_LINKS.headquarter_edit_route(hq.id)}` : undefined}
+                                                    deleteFunction={canDelete ? () => handleDeleteHq(hq.id) : undefined}
+                                                    editTooltip="Editar sede"
+                                                    deleteTooltip="Eliminar sede"
+                                                />
+                                            )}
                                         </div>
                                     </div>
                                 </article>

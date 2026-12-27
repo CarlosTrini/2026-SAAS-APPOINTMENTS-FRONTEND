@@ -10,6 +10,7 @@ import {
     Building2,
     CheckCheck,
     Hash,
+    Loader2,
     Lock,
     MailCheck,
     MailWarning,
@@ -20,9 +21,16 @@ import {
 interface Props {
     profile: ProfileResponse;
     currentHeadquarterName?: string;
+    onVerifyEmail?: () => void;
+    isPendingVerify?: boolean;
 }
 
-const ProfileSidebar = ({ profile, currentHeadquarterName }: Props) => {
+const ProfileSidebar = ({
+    profile,
+    currentHeadquarterName,
+    onVerifyEmail,
+    isPendingVerify = false,
+}: Props) => {
     const roleLabel =
         ROLE_CATALOG.find((item) => item.value === profile.role)?.label || profile.role;
     const effectiveStatus = profile.effectiveStatus || profile.status;
@@ -169,8 +177,15 @@ const ProfileSidebar = ({ profile, currentHeadquarterName }: Props) => {
                                         size="xs"
                                         variant="outline"
                                         typeButton="primary"
+                                        disabled={isPendingVerify}
+                                        onClick={onVerifyEmail}
+                                        startIcon={
+                                            isPendingVerify ? (
+                                                <Loader2 className="size-3 animate-spin" />
+                                            ) : undefined
+                                        }
                                     >
-                                        Verificar
+                                        {isPendingVerify ? "Verificando..." : "Verificar"}
                                     </Button>
                                 </>
                             )}

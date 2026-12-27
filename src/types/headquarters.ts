@@ -28,3 +28,15 @@ export interface Headquarters {
     createdAt: string;
     updatedAt: string;
 }
+
+// Cierres excepcionales de sede (tabla headquarter_closures)
+export interface HeadquarterClosure {
+    id: string;
+    idOrganization: string;
+    idHeadquarter: string;
+    startsAt: string;           // ISO 8601 (UTC)
+    endsAt: string;             // ISO 8601 (UTC)
+    reason?: string;
+    createdAt: string;
+    updatedAt: string;
+}

@@ -31,13 +31,18 @@ import {
     ImageIcon,
     Activity,
     Loader2,
+    CalendarOff,
+    Plus,
+    Trash2,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUserStore } from "@/store/useUserStore";
 import { useOrganizationStore } from "@/store/useOrganizationStore";
 import { AddUpdateHeadquartersData, AddUpdateHeadquartersDefault, AddUpdateHeadquartersSchema } from "../schemas/AddUpdateHeadquartersSchema";
 import { HeadquartersActionService } from "../services";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import type { HeadquarterClosure } from "@/types/headquarters";
+import { getDateInfo } from "@/utils/dates";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Fallback from "@/components/fallbackQuery/Fallback";
 import Alert from "@/components/ui/alert/Alert";
 import EditHeadquartersSkeleton from "./EditHeadquartersSkeleton";
@@ -65,6 +70,44 @@ const AddOrEditHeadquarters: React.FC<Props> = ({
 
     // STATES
     const [files, setFiles] = useState<File[]>([]);
+    const [closureForm, setClosureForm] = useState({
+        startsAt: "",
+        endsAt: "",
+        reason: "",
+    });
+    const queryClient = useQueryClient();
+
+    // QUERY CIERRES EXCEPCIONALES (headquarter_closures)
+    const { data: closuresList = [] } = useQuery<HeadquarterClosure[]>({
+        queryKey: ["headquarter-closures", idHeadquarter],
+        queryFn: () => HeadquartersActionService.getHeadquarterClosures(idHeadquarter || ""),
+        enabled: Boolean(idHeadquarter) && !isCreationMode,
+    });
+
+    const { mutate: addClosure, isPending: isAddingClosure } = useMutation({
+        mutationKey: ["create-headquarter-closure", idHeadquarter],
+        mutationFn: () =>
+            HeadquartersActionService.createHeadquarterClosure({
+                idOrganization: userInfo?.idOrganization || "",
+                idHeadquarter: idHeadquarter || "",
+                startsAt: new Date(`${closureForm.startsAt}T00:00:00`).toISOString(),
+                endsAt: new Date(`${closureForm.endsAt}T23:59:59`).toISOString(),
+                reason: closureForm.reason.trim() || undefined,
+            }),
+        onSuccess: () => {
+            setClosureForm({ startsAt: "", endsAt: "", reason: "" });
+            queryClient.invalidateQueries({ queryKey: ["headquarter-closures", idHeadquarter] });
+        },
+    });
+
+    const { mutate: removeClosure } = useMutation({
+        mutationKey: ["delete-headquarter-closure"],
+        mutationFn: (idClosure: string) =>
+            HeadquartersActionService.deleteHeadquarterClosure(idClosure),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["headquarter-closures", idHeadquarter] });
+        },
+    });
 
 
     // QUERIES
@@ -606,7 +649,107 @@ const AddOrEditHeadquarters: React.FC<Props> = ({
                             />
                         </section>
 
-                        {/* 5. HORARIOS DE OPERACIÓN (Componente unificado ScheduleEditor) */}
+                        {/* 5. CIERRES EXCEPCIONALES (tabla headquarter_closures — solo en edición) */}
+                        {!isCreationMode && idHeadquarter && (
+                            <section className="p-5 sm:p-6 rounded-2xl system-generic-border system-bg-theme-light-dark shadow-theme-xs space-y-4">
+                                <div className="flex items-center gap-2.5 pb-3 border-b border-gray/10 dark:border-gray/20">
+                                    <div className="p-2 rounded-xl bg-warning/85 text-light shrink-0">
+                                        <CalendarOff className="size-5" />
+                                    </div>
+                                    <div>
+                                        <h3 className="text-base font-semibold text-gray-dark dark:text-light-accent">
+                                            Cierres Excepcionales
+                                        </h3>
+                                        <p className="text-xs system-text-theme-light-gray">
+                                            Días festivos, mantenimiento o cierres temporales de esta sede
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <Label htmlFor="hq-closure-start">Desde</Label>
+                                        <Input
+                                            id="hq-closure-start"
+                                            type="date"
+                                            value={closureForm.startsAt}
+                                            onChange={(e) =>
+                                                setClosureForm((prev) => ({ ...prev, startsAt: e.target.value }))
+                                            }
+                                        />
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="hq-closure-end">Hasta</Label>
+                                        <Input
+                                            id="hq-closure-end"
+                                            type="date"
+                                            value={closureForm.endsAt}
+                                            onChange={(e) =>
+                                                setClosureForm((prev) => ({ ...prev, endsAt: e.target.value }))
+                                            }
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                    <Input
+                                        type="text"
+                                        placeholder="Motivo del cierre (ej. Día festivo, mantenimiento...)"
+                                        value={closureForm.reason}
+                                        onChange={(e) =>
+                                            setClosureForm((prev) => ({ ...prev, reason: e.target.value }))
+                                        }
+                                    />
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={!closureForm.startsAt || !closureForm.endsAt || isAddingClosure}
+                                        onClick={() => addClosure()}
+                                        className="shrink-0"
+                                    >
+                                        <Plus className="size-3.5" />
+                                        Registrar
+                                    </Button>
+                                </div>
+
+                                {closuresList.length > 0 ? (
+                                    <div className="divide-y divide-gray/10 dark:divide-white/10 rounded-xl border border-gray/15 dark:border-white/10 overflow-hidden">
+                                        {closuresList.map((item) => (
+                                            <div
+                                                key={item.id}
+                                                className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                                            >
+                                                <div className="min-w-0">
+                                                    <span className="font-semibold text-gray-dark dark:text-light-accent">
+                                                        {getDateInfo(item.startsAt).dateShort} → {getDateInfo(item.endsAt).dateShort}
+                                                    </span>
+                                                    {item.reason && (
+                                                        <p className="text-[11px] system-text-theme-light-gray truncate">
+                                                            {item.reason}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => removeClosure(item.id)}
+                                                    className="p-1 text-gray hover:text-error cursor-pointer shrink-0"
+                                                    aria-label="Eliminar cierre"
+                                                >
+                                                    <Trash2 className="size-3.5" />
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <p className="text-xs italic system-text-theme-muted">
+                                        Sin cierres excepcionales programados para esta sede.
+                                    </p>
+                                )}
+                            </section>
+                        )}
+
+                        {/* 6. HORARIOS DE OPERACIÓN (Componente unificado ScheduleEditor) */}
                         <ScheduleEditor
                             schedules={selectedSchedules}
                             onChange={(updatedSchedules) => {

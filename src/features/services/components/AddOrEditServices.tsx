@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation, useQueries } from "@tanstack/react-query";
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -16,6 +16,7 @@ import {
     ImageIcon,
     Loader2,
     Percent,
+    Plus,
     Save,
     Sparkles,
     Tag,
@@ -91,6 +92,9 @@ const AddOrEditServices = ({ idServices, isNewServices = false }: Props) => {
 
     // HOOKS
     const navigate = useRouter();
+    const queryClient = useQueryClient();
+    const [newCategoryName, setNewCategoryName] = useState("");
+    const [showNewCategoryInput, setShowNewCategoryInput] = useState(false);
 
     // STORES
     const { userInfo } = useUserStore();
@@ -220,12 +224,32 @@ const AddOrEditServices = ({ idServices, isNewServices = false }: Props) => {
         values: serviceInfo,
     });
 
+    const { mutate: handleAddCategory, isPending: isAddingCategory } = useMutation({
+        mutationKey: ["services-create-category"],
+        mutationFn: (name: string) =>
+            ServicesActionService.createServiceCategory({
+                idOrganization: userInfo?.idOrganization || "",
+                name,
+            }),
+        onSuccess: (created) => {
+            queryClient.invalidateQueries({
+                queryKey: ["services-catalog-categories", userInfo?.idOrganization],
+            });
+            setValue("categoryId", created.id, { shouldDirty: true });
+            setValue("category", created.name, { shouldDirty: true });
+            setNewCategoryName("");
+            setShowNewCategoryInput(false);
+        },
+    });
+
     const watchedPrice = watch("price") || 0;
     const watchedDiscount = watch("discountPercent") || 0;
     const watchedCurrency = orgCurrency;
     const watchedAvailable = watch("available");
     const watchedName = watch("name");
     const watchedCategory = watch("category");
+    const watchedHeadquarters = watch("idHeadquarters") || [];
+    const watchedPriceOverrides = watch("priceOverrides") || {};
 
     const hasDiscount = watchedDiscount > 0;
     const finalPrice = hasDiscount
@@ -379,24 +403,54 @@ const AddOrEditServices = ({ idServices, isNewServices = false }: Props) => {
                                 </div>
 
                                 <div>
-                                    <Label htmlFor="service-category">
-                                        <span className="flex items-center gap-1.5">
-                                            <Tag className="size-3.5 text-gray" />
-                                            Categoría
-                                        </span>
-                                    </Label>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <Label htmlFor="service-category">
+                                            <span className="flex items-center gap-1.5">
+                                                <Tag className="size-3.5 text-gray" />
+                                                Categoría
+                                            </span>
+                                        </Label>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowNewCategoryInput((v) => !v)}
+                                            className="inline-flex items-center gap-1 text-[11px] font-medium text-brand hover:underline cursor-pointer mb-1.5"
+                                        >
+                                            <Plus className="size-3" />
+                                            Nueva
+                                        </button>
+                                    </div>
                                     <Select
                                         id="service-category"
                                         options={categoriesList}
                                         placeholder="Seleccionar categoría"
-                                        {...register("categoryId", {
-                                            onChange: (e) => {
-                                                const found = categoriesList.find((c) => c.value === e.target.value);
-                                                setValue("category", found?.label || "");
-                                            },
-                                        })}
-                                        defaultValue={getValues("categoryId") || ""}
+                                        value={watch("categoryId") || ""}
+                                        onChange={(e) => {
+                                            const found = categoriesList.find((c) => c.value === e.target.value);
+                                            setValue("categoryId", e.target.value || null, { shouldDirty: true });
+                                            setValue("category", found?.label || "", { shouldDirty: true });
+                                        }}
                                     />
+                                    {showNewCategoryInput && (
+                                        <div className="mt-2 flex items-center gap-2">
+                                            <Input
+                                                type="text"
+                                                size="sm"
+                                                placeholder="Nombre de la categoría..."
+                                                value={newCategoryName}
+                                                onChange={(e) => setNewCategoryName(e.target.value)}
+                                            />
+                                            <Button
+                                                type="button"
+                                                size="xs"
+                                                variant="outline"
+                                                disabled={!newCategoryName.trim() || isAddingCategory}
+                                                onClick={() => handleAddCategory(newCategoryName)}
+                                                className="shrink-0"
+                                            >
+                                                Guardar
+                                            </Button>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 
@@ -599,6 +653,59 @@ const AddOrEditServices = ({ idServices, isNewServices = false }: Props) => {
                                     <ErrorMsgInput message={errors.idHeadquarters.message} />
                                 )}
                             </div>
+
+                            {/* Precios diferenciados opcionales por sede (service_headquarters.price_override) */}
+                            {watchedHeadquarters.length > 1 && (
+                                <div className="p-3.5 rounded-xl border border-gray/15 dark:border-white/10 bg-gray/4 dark:bg-white/2 space-y-2.5">
+                                    <div>
+                                        <p className="text-xs font-semibold text-gray-dark dark:text-light-accent">
+                                            Precio diferenciado por sede (opcional)
+                                        </p>
+                                        <p className="text-[11px] system-text-theme-muted">
+                                            Déjalo vacío para heredar el precio base ({watchedCurrency} {watchedPrice}).
+                                        </p>
+                                    </div>
+                                    <div className="space-y-2">
+                                        {watchedHeadquarters.map((hqId) => {
+                                            const hqLabel =
+                                                hqList?.find((h) => h.value === hqId)?.label || hqId;
+                                            const overrideVal = watchedPriceOverrides[hqId];
+                                            return (
+                                                <div
+                                                    key={hqId}
+                                                    className="flex items-center justify-between gap-3"
+                                                >
+                                                    <span className="text-xs system-text-theme-light-gray truncate">
+                                                        {hqLabel}
+                                                    </span>
+                                                    <div className="w-28 shrink-0">
+                                                        <Input
+                                                            type="number"
+                                                            size="sm"
+                                                            min={0}
+                                                            placeholder={String(watchedPrice || 0)}
+                                                            value={overrideVal ?? ""}
+                                                            onChange={(e) => {
+                                                                const raw = e.target.value;
+                                                                const next = { ...watchedPriceOverrides };
+                                                                if (raw === "") {
+                                                                    delete next[hqId];
+                                                                } else {
+                                                                    const num = Number(raw);
+                                                                    if (!Number.isNaN(num) && num >= 0) {
+                                                                        next[hqId] = num;
+                                                                    }
+                                                                }
+                                                                setValue("priceOverrides", next, { shouldDirty: true });
+                                                            }}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
 
                             <div>
                                 <Label htmlFor="service-staff">

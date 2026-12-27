@@ -5,6 +5,7 @@ export const AddUpdateServicesSchema = z.object({
     // idOrganization viaja por JWT en backend real
     idOrganization: z.string().optional(),
     idHeadquarters: z.array(z.string()).min(1, "Asignar mínimo una sede"),
+    priceOverrides: z.record(z.string(), z.number().min(0)).optional(),
     idStaff: z.array(z.string()).optional(),
     categoryId: z.string().nullable().optional(),
     name: z.string().min(1, "El nombre del servicio es requerido"),

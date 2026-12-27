@@ -44,6 +44,7 @@ const navigationSections: NavigationSection[] = [
         label: "Administración",
         icon: <LayoutDashboard className="h-5 w-5" />,
         path: ROUTES_LINKS.admin_route,
+        permissions: ["dashboard:read"],
       }
     ],
   },
@@ -55,18 +56,21 @@ const navigationSections: NavigationSection[] = [
         label: "Clientes",
         icon: <Users className="h-5 w-5" />,
         path: ROUTES_LINKS.clients_route,
+        permissions: ["clients:read"],
       },
       {
         key: "appointments",
         label: "Citas",
         icon: <Calendar className="h-5 w-5" />,
-        path: ROUTES_LINKS.appointments_route
+        path: ROUTES_LINKS.appointments_route,
+        permissions: ["appointments:read"],
       },
       {
         key: "headquarters",
         label: "Sedes",
         icon: <Building2 className="h-5 w-5" />,
         path: ROUTES_LINKS.headquarters_route,
+        permissions: ["headquarters:read"],
       }
     ],
   },
@@ -77,7 +81,8 @@ const navigationSections: NavigationSection[] = [
         key: "staff",
         label: "Personal",
         icon: <UserCircle2 className="h-5 w-5" />,
-        path: ROUTES_LINKS.staff_route
+        path: ROUTES_LINKS.staff_route,
+        permissions: ["staff:read"],
       },
       // {
       //   key: "permissions",
@@ -89,21 +94,26 @@ const navigationSections: NavigationSection[] = [
         key: "services",
         label: "Servicios",
         icon: <FileCheck className="h-5 w-5" />,
-        path: ROUTES_LINKS.services_route
+        path: ROUTES_LINKS.services_route,
+        permissions: ["services:read"],
       }
     ],
   },
-  {
-    title: "UI",
-    items: [
-      {
-        key: "elements-ui",
-        label: "Elementos UI",
-        icon: <Layers className="h-5 w-5" />,
-        path: `/admin/elements-ui`,
-      },
-    ],
-  },
+  ...(process.env.NODE_ENV === "development"
+    ? [
+        {
+          title: "UI",
+          items: [
+            {
+              key: "elements-ui",
+              label: "Elementos UI",
+              icon: <Layers className="h-5 w-5" />,
+              path: `/admin/elements-ui`,
+            },
+          ],
+        },
+      ]
+    : []),
 ];
 
 
@@ -120,7 +130,7 @@ const AppSidebar: React.FC = () => {
 
   // ZUSTAN - STORE
   const { isExpanded, isMobileOpen, isHovered, setIsHovered, toggleMobileSidebar } = useSidebar();
-  const { clearAllSession, userInfo } = useUserStore();
+  const { clearAllSession, userInfo, hasPermission } = useUserStore();
   const { clearHeadquarter } = useHeadquarterStore();
   const { clearOrganization, currentOrganization } = useOrganizationStore();
 
@@ -251,7 +261,15 @@ const AppSidebar: React.FC = () => {
           {/* SELECT DE SEDES */}
           <SelectHeadquarters />
 
-          {navigationSections.map((section, sIndex) => (
+          {navigationSections.map((section, sIndex) => {
+            const visibleItems = section.items.filter(
+              (item) =>
+                !item.permissions ||
+                item.permissions.some((perm) => hasPermission(perm))
+            );
+            if (visibleItems.length === 0) return null;
+
+            return (
             <div key={section.title || sIndex} className="space-y-1.5">
               {/* Título de Sección o Separador */}
               {isSidebarVisibleExpanded ? (
@@ -265,7 +283,7 @@ const AppSidebar: React.FC = () => {
               )}
 
               <ul className="flex flex-col gap-1">
-                {section.items.map((item) => {
+                {visibleItems.map((item) => {
                   const isSubOpen = !!openSubmenus[item.key];
                   const hasActiveChild =
                     item.subItems?.some((sub) => isActive(sub.path)) ?? false;
@@ -474,7 +492,8 @@ const AppSidebar: React.FC = () => {
                 })}
               </ul>
             </div>
-          ))}
+            );
+          })}
         </nav>
 
         {/* Footer del Sidebar: Perfil de Usuario & Sesión */}

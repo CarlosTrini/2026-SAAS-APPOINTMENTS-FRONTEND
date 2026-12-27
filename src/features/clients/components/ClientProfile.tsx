@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -76,9 +77,12 @@ const fileToDataUrl = (file: File): Promise<string> =>
 
 
 const ClientProfile: React.FC<Props> = ({ idClient }) => {
-    const { userInfo } = useUserStore();
+    const { userInfo, hasPermission } = useUserStore();
+    const canUpdateClient = hasPermission("clients:update");
     const { currentHeadquarter } = useHeadquarterStore();
     const queryClient = useQueryClient();
+    const searchParams = useSearchParams();
+    const prefillAppointmentId = searchParams.get("appointmentId");
 
     const {
         page: historyPage,
@@ -140,6 +144,13 @@ const ClientProfile: React.FC<Props> = ({ idClient }) => {
         enabled: Boolean(selectedEntry?.idAppointment),
     });
 
+    // 3.1 CITA PRECARGADA DESDE ?appointmentId= (puente "Completar cita -> Registrar en expediente")
+    const { data: prefillAppointment } = useQuery<AppointmentDetailEnriched>({
+        queryKey: ["client-prefill-appointment", prefillAppointmentId],
+        queryFn: () => ClientsActionService.getAppointmentDetailById(prefillAppointmentId!),
+        enabled: Boolean(prefillAppointmentId),
+    });
+
     // FORM PARA AGREGAR NOTA MANUAL AL EXPEDIENTE
     const {
         register,
@@ -151,6 +162,16 @@ const ClientProfile: React.FC<Props> = ({ idClient }) => {
         defaultValues: AddClientHistoryDefault,
     });
 
+    useEffect(() => {
+        if (!prefillAppointment) return;
+        reset({
+            ...AddClientHistoryDefault,
+            title: prefillAppointment.serviceName || "",
+            idService: prefillAppointment.services?.[0]?.idService || "",
+        });
+        setIsAddHistoryOpen(true);
+    }, [prefillAppointment, reset]);
+
     const { mutate: addHistoryEntry, isPending: isSavingHistory } = useMutation({
         mutationKey: ["add-client-history"],
         mutationFn: async (data: AddClientHistoryData) => {
@@ -161,15 +182,21 @@ const ClientProfile: React.FC<Props> = ({ idClient }) => {
 
             return ClientsActionService.addClientHistory({
                 idOrganization: client?.idOrganization || userInfo?.idOrganization || "",
-                idHeadquarter: currentHeadquarter?.id || client?.preferredHeadquarterId || "",
+                idHeadquarter:
+                    prefillAppointment?.idHeadquarter ||
+                    currentHeadquarter?.id ||
+                    client?.preferredHeadquarterId ||
+                    "",
                 idClient,
-                idStaff: userInfo?.id || "",
+                idAppointment: prefillAppointment?.id || undefined,
+                idService: data.idService || prefillAppointment?.services?.[0]?.idService || undefined,
+                idStaff: prefillAppointment?.idStaff || userInfo?.id || "",
                 title: data.title,
                 description: data.description,
                 notes: data.notes?.trim() || undefined,
                 images: uploadedImages,
                 nextVisitRecommendation: data.nextVisitRecommendation?.trim() || undefined,
-                performedAt: getDateInfo().iso,
+                performedAt: prefillAppointment?.startAt || getDateInfo().iso,
             });
         },
         onSuccess: () => {
@@ -276,17 +303,19 @@ const ClientProfile: React.FC<Props> = ({ idClient }) => {
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center gap-2 shrink-0">
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="xs"
-                                            onClick={() => setIsEditModalOpen(true)}
-                                        >
-                                            <Pencil className="size-3.5" />
-                                            Editar cliente
-                                        </Button>
-                                    </div>
+                                    {canUpdateClient && (
+                                        <div className="flex items-center gap-2 shrink-0">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="xs"
+                                                onClick={() => setIsEditModalOpen(true)}
+                                            >
+                                                <Pencil className="size-3.5" />
+                                                Editar cliente
+                                            </Button>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Resumen rápido: Última visita, Inasistencias, Etiquetas y Notas */}
@@ -373,14 +402,16 @@ const ClientProfile: React.FC<Props> = ({ idClient }) => {
                                         </p>
                                     </div>
 
-                                    <Button
-                                        type="button"
-                                        size="xs"
-                                        onClick={() => setIsAddHistoryOpen(true)}
-                                    >
-                                        <Plus className="size-4" />
-                                        Agregar registro
-                                    </Button>
+                                    {canUpdateClient && (
+                                        <Button
+                                            type="button"
+                                            size="xs"
+                                            onClick={() => setIsAddHistoryOpen(true)}
+                                        >
+                                            <Plus className="size-4" />
+                                            Agregar registro
+                                        </Button>
+                                    )}
                                 </div>
 
                                 <Fallback

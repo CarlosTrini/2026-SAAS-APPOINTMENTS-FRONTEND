@@ -49,6 +49,8 @@ import {
 import { getDateInfo } from "@/utils/dates";
 
 import { Modal } from "@/components/ui/modal";
+import { useModal } from "@/hooks/useModal";
+import ConfirmDeleteModal from "@/components/shared/ConfirmDeleteModal";
 import Badge from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
 import Input from "@/components/form/input/InputField";
@@ -97,11 +99,19 @@ const AppointmentsDetailModal: React.FC<Props> = ({
 }) => {
     const queryClient = useQueryClient();
     const { currentHeadquarter } = useHeadquarterStore();
-    const { userInfo } = useUserStore();
+    const { userInfo, hasPermission } = useUserStore();
+    const canUpdateAppointment = hasPermission("appointments:update");
+    const canDeleteAppointment = hasPermission("appointments:delete");
+    const canUpdateClient = hasPermission("clients:update");
 
     const [currentAppointment, setCurrentAppointment] = useState<AppointmentEnriched | null>(appointment);
     const [showCancelReason, setShowCancelReason] = useState(false);
     const [cancelReason, setCancelReason] = useState("");
+    const {
+        isOpen: isDeleteConfirmOpen,
+        openModal: openDeleteConfirm,
+        closeModal: closeDeleteConfirm,
+    } = useModal();
     const [showAddExtraService, setShowAddExtraService] = useState(false);
     const [extraServiceId, setExtraServiceId] = useState("");
     const [showPaymentForm, setShowPaymentForm] = useState(false);
@@ -246,6 +256,7 @@ const AppointmentsDetailModal: React.FC<Props> = ({
     if (!currentAppointment) return null;
 
     const canEditServicesInline =
+        canUpdateAppointment &&
         currentAppointment.status !== "cancelled" &&
         currentAppointment.status !== "no_show" &&
         currentAppointment.status !== "completed";
@@ -646,13 +657,14 @@ const AppointmentsDetailModal: React.FC<Props> = ({
                 )}
 
                 {/* Acciones rápidas de cambio de estatus */}
+                {(canUpdateAppointment || (currentAppointment.status === "completed" && canUpdateClient)) && (
                 <div className="pt-2 border-t border-gray/15 dark:border-white/10 space-y-2.5">
                     <span className="text-[11px] uppercase tracking-wider font-semibold text-gray/70 dark:text-gray-light/60 block">
                         Acciones rápidas de estatus
                     </span>
 
                     <div className="flex flex-wrap gap-2">
-                        {currentAppointment.status === "pending" && (
+                        {canUpdateAppointment && currentAppointment.status === "pending" && (
                             <Button
                                 type="button"
                                 size="sm"
@@ -665,7 +677,7 @@ const AppointmentsDetailModal: React.FC<Props> = ({
                             </Button>
                         )}
 
-                        {(currentAppointment.status === "pending" ||
+                        {canUpdateAppointment && (currentAppointment.status === "pending" ||
                             currentAppointment.status === "confirmed") && (
                             <Button
                                 type="button"
@@ -679,7 +691,8 @@ const AppointmentsDetailModal: React.FC<Props> = ({
                             </Button>
                         )}
 
-                        {currentAppointment.status !== "completed" &&
+                        {canUpdateAppointment &&
+                            currentAppointment.status !== "completed" &&
                             currentAppointment.status !== "cancelled" && (
                                 <Button
                                     type="button"
@@ -696,7 +709,8 @@ const AppointmentsDetailModal: React.FC<Props> = ({
                                 </Button>
                             )}
 
-                        {currentAppointment.status !== "completed" &&
+                        {canUpdateAppointment &&
+                            currentAppointment.status !== "completed" &&
                             currentAppointment.status !== "cancelled" &&
                             currentAppointment.status !== "no_show" && (
                                 <>
@@ -723,9 +737,26 @@ const AppointmentsDetailModal: React.FC<Props> = ({
                                     </Button>
                                 </>
                             )}
+
+                        {currentAppointment.status === "completed" && canUpdateClient && (
+                            <Link
+                                href={`${ROUTES_LINKS.client_detail_route(currentAppointment.idClient)}?appointmentId=${currentAppointment.id}`}
+                                onClick={onClose}
+                            >
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="solid"
+                                    typeButton="success"
+                                >
+                                    <FileText className="size-3.5" />
+                                    Registrar en expediente
+                                </Button>
+                            </Link>
+                        )}
                     </div>
 
-                    {showCancelReason && (
+                    {canUpdateAppointment && showCancelReason && (
                         <div className="flex items-center gap-2 pt-1">
                             <Input
                                 type="text"
@@ -750,38 +781,52 @@ const AppointmentsDetailModal: React.FC<Props> = ({
                         </div>
                     )}
                 </div>
+                )}
 
                 {/* Footer Editar / Eliminar */}
                 <div className="flex items-center justify-between pt-3 border-t border-gray/15 dark:border-white/10">
-                    <button
-                        type="button"
-                        disabled={isDeleting}
-                        onClick={() => deleteAppointment()}
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-error hover:underline cursor-pointer disabled:opacity-50"
-                    >
-                        <Trash2 className="size-3.5" />
-                        Eliminar cita
-                    </button>
+                    {canDeleteAppointment ? (
+                        <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={openDeleteConfirm}
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-error hover:underline cursor-pointer disabled:opacity-50"
+                        >
+                            <Trash2 className="size-3.5" />
+                            Eliminar cita
+                        </button>
+                    ) : (
+                        <span />
+                    )}
 
                     <div className="flex items-center gap-2">
                         <Button type="button" variant="outline" size="sm" onClick={onClose}>
                             Cerrar
                         </Button>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                                onClose();
-                                onEdit(currentAppointment);
-                            }}
-                        >
-                            <Pencil className="size-3.5" />
-                            Editar cita
-                        </Button>
+                        {canUpdateAppointment && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                    onClose();
+                                    onEdit(currentAppointment);
+                                }}
+                            >
+                                <Pencil className="size-3.5" />
+                                Editar cita
+                            </Button>
+                        )}
                     </div>
                 </div>
             </div>
+
+            <ConfirmDeleteModal
+                isOpen={isDeleteConfirmOpen}
+                onClose={closeDeleteConfirm}
+                onConfirm={() => deleteAppointment()}
+                message="¿Deseas eliminar esta cita permanentemente? Esta acción no se puede deshacer."
+            />
         </Modal>
     );
 };

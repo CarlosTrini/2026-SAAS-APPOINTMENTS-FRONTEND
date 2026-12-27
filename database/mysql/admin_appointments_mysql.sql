@@ -1323,16 +1323,17 @@ INSERT IGNORE INTO permissions (module, action, description) VALUES
     ('services',     'delete', 'Eliminar servicios');
 
 INSERT IGNORE INTO roles (id, organization_id, is_system, code, name, description) VALUES
+    ('00000000-0000-4000-8000-000000000000', NULL, 1, 'owner',         'Propietario',   'Dueño de la organización con acceso total y control de métricas'),
     ('00000000-0000-4000-8000-000000000001', NULL, 1, 'administrator', 'Administrador', 'Acceso total a la organización y todas sus sedes'),
     ('00000000-0000-4000-8000-000000000002', NULL, 1, 'employee',      'Colaborador',   'Gestión operativa de citas, clientes y consulta de sedes'),
     ('00000000-0000-4000-8000-000000000003', NULL, 1, 'receptionist',  'Recepcionista', 'Gestión ágil de agenda, recepción de clientes y consulta de sedes');
 
--- Permisos de administrator: todos los permisos del catálogo
+-- Permisos de owner y administrator: todos los permisos del catálogo por defecto
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM roles r
 CROSS JOIN permissions p
-WHERE r.is_system = 1 AND r.code = 'administrator';
+WHERE r.is_system = 1 AND r.code IN ('owner', 'administrator');
 
 -- Permisos de employee y receptionist (espejo de PERMISSIONS_EMPLOYEE / PERMISSIONS_RECEPTIONIST)
 INSERT IGNORE INTO role_permissions (role_id, permission_id)

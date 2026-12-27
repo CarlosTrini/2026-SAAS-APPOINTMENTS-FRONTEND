@@ -1,6 +1,10 @@
+"use client";
+
 import Link from "next/link";
 import Tooltip from "../tooltip/Tooltip";
 import { Eye, Pencil, Trash2 } from "lucide-react";
+import { useModal } from "@/hooks/useModal";
+import ConfirmDeleteModal from "@/components/shared/ConfirmDeleteModal";
 
 interface Props {
     // vista
@@ -14,6 +18,7 @@ interface Props {
     // borrado
     deleteTooltip?: string;
     deleteFunction?: () => void;
+    deleteConfirmMessage?: string;
 }
 
 // BOTONES PARA VER, EDITAR Y ELIMINAR EN TABLAS
@@ -28,12 +33,15 @@ const ButtonsActions = ({
 
     deleteTooltip = 'Eliminar',
     deleteFunction,
+    deleteConfirmMessage,
 }: Props) => {
+    const { isOpen, openModal, closeModal } = useModal();
     const showView = Boolean(viewFunction || viewHref);
     const showEdit = Boolean(editFunction || editHref);
     const showDelete = Boolean(deleteFunction);
 
     return (
+        <>
         <div className="inline-flex items-center rounded-lg p-1 border border-gray/15 dark:border-white/10 bg-gray/5 dark:bg-white/3 p-0.5">
             {/* BOTÓN DE VISTA */}
             {showView && (
@@ -91,20 +99,30 @@ const ButtonsActions = ({
                 <span className="h-4 w-px bg-gray/15 dark:bg-white/10 mx-0.5" />
             )}
 
-            {/* BOTÓN DE ELIMINADO (acción directa sin Link) */}
+            {/* BOTÓN DE ELIMINADO (con modal de confirmación) */}
             {showDelete && (
                 <Tooltip content={deleteTooltip}>
                     <button
                         type="button"
                         className="flex size-7 items-center justify-center rounded-full text-gray hover:text-error hover:bg-error/30 dark:text-gray-light dark:hover:text-error-light dark:hover:bg-error/50 transition-all active:scale-95 cursor-pointer"
                         aria-label={deleteTooltip}
-                        onClick={deleteFunction}
+                        onClick={openModal}
                     >
                         <Trash2 className="size-3.5" />
                     </button>
                 </Tooltip>
             )}
         </div>
+
+        {showDelete && deleteFunction && (
+            <ConfirmDeleteModal
+                isOpen={isOpen}
+                onClose={closeModal}
+                onConfirm={deleteFunction}
+                message={deleteConfirmMessage}
+            />
+        )}
+        </>
     );
 }
 

@@ -12,6 +12,7 @@ import {
     ALL_WEEK_DAYS,
     PERMISSIONS_ADMIN,
     PERMISSIONS_EMPLOYEE,
+    PERMISSIONS_OWNER,
     PERMISSIONS_RECEPTIONIST,
     STATUS_CLIENT,
     STATUS_HEADQUARTER,
@@ -52,6 +53,7 @@ export const getPermissionsCatalog = (
     }
 
     const catalogs: Record<RoleSystem | "custom" | "current", SystemPermission[]> = {
+        owner: [...PERMISSIONS_OWNER],
         administrator: [...PERMISSIONS_ADMIN],
         employee: [...PERMISSIONS_EMPLOYEE],
         receptionist: [...PERMISSIONS_RECEPTIONIST],
@@ -160,6 +162,7 @@ export const translatePaymentMethod: Record<PaymentMethod, string> = {
 
 // ============================================== CATÁLOGOS PARA SELECTS
 export const ROLE_CATALOG: Option[] = [
+    { value: "owner", label: "Propietario (Owner)" },
     { value: "administrator", label: "Administrador" },
     { value: "employee", label: "Empleado" },
     { value: "receptionist", label: "Recepcionista" },

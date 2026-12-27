@@ -143,11 +143,25 @@ export default function OverlayView() {
                                 </span>
                                 <Badge
                                     size="sm"
-                                    color={userRole === 'administrator' ? 'primary' : userRole === 'receptionist' ? 'info' : 'success'}
+                                    color={
+                                        userRole === 'owner'
+                                            ? 'warning'
+                                            : userRole === 'administrator'
+                                              ? 'primary'
+                                              : userRole === 'receptionist'
+                                                ? 'info'
+                                                : 'success'
+                                    }
                                     variant="light"
                                     dot={false}
                                 >
-                                    {userRole === 'administrator' ? 'Administrador' : userRole === 'receptionist' ? 'Recepcionista' : 'Empleado'}
+                                    {userRole === 'owner'
+                                        ? 'Propietario'
+                                        : userRole === 'administrator'
+                                          ? 'Administrador'
+                                          : userRole === 'receptionist'
+                                            ? 'Recepcionista'
+                                            : 'Empleado'}
                                 </Badge>
                             </div>
                             <p className="text-xs text-gray dark:text-gray-light">

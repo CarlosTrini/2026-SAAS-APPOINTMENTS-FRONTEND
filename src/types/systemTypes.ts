@@ -134,6 +134,7 @@ export interface Service {
     id: string;
     idOrganization: string;         // Tenant (viaja por JWT en backend)
     idHeadquarters: string[];       // Relación N:M -> service_headquarters
+    priceOverrides?: Record<string, number>; // Precios diferenciados opcionales por sede (service_headquarters.price_override)
     idStaff?: string[];             // Relación N:M -> service_staff
     categoryId?: string | null;     // FK -> service_categories.id
     category?: string;              // Nombre legible resuelto de service_categories

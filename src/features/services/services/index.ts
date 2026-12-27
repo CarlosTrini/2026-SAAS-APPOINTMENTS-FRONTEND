@@ -3,6 +3,7 @@ import type { Service, ServiceCategory } from "@/types/systemTypes";
 import { mockDelay, mockOrganizations, mockServiceCategories, mockServices } from "@/utils/fakeData";
 import { makePagination } from "@/lib/api/paginationApi";
 import type {
+    CreateServiceCategoryPayload,
     ResponseDataPaginated,
     ServiceMetrics,
     ServicePayload,
@@ -59,6 +60,30 @@ export const ServicesActionService = {
         return mockServiceCategories
             .filter((c) => (idOrg ? c.idOrganization === idOrg : true))
             .sort((a, b) => a.sortOrder - b.sortOrder);
+    },
+
+    createServiceCategory: async function (
+        payload: CreateServiceCategoryPayload
+    ): Promise<ServiceCategory> {
+        await mockDelay(250);
+        const cleanName = payload.name.trim();
+        if (!cleanName) throw new Error("Ingresa el nombre de la categoría");
+
+        const existing = mockServiceCategories.find(
+            (c) =>
+                c.idOrganization === payload.idOrganization &&
+                c.name.toLowerCase() === cleanName.toLowerCase()
+        );
+        if (existing) return existing;
+
+        const newCat: ServiceCategory = {
+            id: crypto.randomUUID(),
+            idOrganization: payload.idOrganization,
+            name: cleanName,
+            sortOrder: mockServiceCategories.length + 1,
+        };
+        mockServiceCategories.push(newCat);
+        return newCat;
     },
 
     getServiceMetrics: async function (idHq: string): Promise<ServiceMetrics> {

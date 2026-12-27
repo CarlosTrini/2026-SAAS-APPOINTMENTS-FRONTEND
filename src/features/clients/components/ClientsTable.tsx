@@ -67,7 +67,10 @@ const ClientsTable: React.FC = () => {
         initPage: 1,
     });
     const { updateAddParam, deleteParam, getParam } = useParamsUrl();
-    const { userInfo } = useUserStore();
+    const { userInfo, hasPermission } = useUserStore();
+    const canCreate = hasPermission("clients:create");
+    const canUpdate = hasPermission("clients:update");
+    const canDelete = hasPermission("clients:delete");
     const queryClient = useQueryClient();
 
     // STATES
@@ -183,17 +186,19 @@ const ClientsTable: React.FC = () => {
                         />
                     </div>
 
-                    <div className="text-end mb-3 sm:mb-0">
-                        <button
-                            type="button"
-                            onClick={handleOpenCreate}
-                            className="inline-flex items-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs bg-brand dark:bg-brand-dark text-gray-light hover:bg-brand-dark dark:hover:bg-brand/30 transition cursor-pointer"
-                            aria-label="Agregar nuevo cliente"
-                        >
-                            <Plus className="size-3.5" />
-                            Añadir Cliente
-                        </button>
-                    </div>
+                    {canCreate && (
+                        <div className="text-end mb-3 sm:mb-0">
+                            <button
+                                type="button"
+                                onClick={handleOpenCreate}
+                                className="inline-flex items-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs bg-brand dark:bg-brand-dark text-gray-light hover:bg-brand-dark dark:hover:bg-brand/30 transition cursor-pointer"
+                                aria-label="Agregar nuevo cliente"
+                            >
+                                <Plus className="size-3.5" />
+                                Añadir Cliente
+                            </button>
+                        </div>
+                    )}
                 </div>
 
                 {/* Contenedor con Fallback */}
@@ -406,9 +411,9 @@ const ClientsTable: React.FC = () => {
                                                         <ButtonsActions
                                                             viewHref={ROUTES_LINKS.client_detail_route(client.id)}
                                                             viewTooltip="Ver perfil y expediente"
-                                                            editFunction={() => handleOpenEdit(client)}
+                                                            editFunction={canUpdate ? () => handleOpenEdit(client) : undefined}
                                                             editTooltip="Editar cliente"
-                                                            deleteFunction={() => handleDeleteClient(client.id)}
+                                                            deleteFunction={canDelete ? () => handleDeleteClient(client.id) : undefined}
                                                             deleteTooltip="Eliminar cliente"
                                                         />
                                                     </TableCell>
@@ -538,9 +543,9 @@ const ClientsTable: React.FC = () => {
                                                 <ButtonsActions
                                                     viewHref={ROUTES_LINKS.client_detail_route(client.id)}
                                                     viewTooltip="Ver perfil y expediente"
-                                                    editFunction={() => handleOpenEdit(client)}
+                                                    editFunction={canUpdate ? () => handleOpenEdit(client) : undefined}
                                                     editTooltip="Editar cliente"
-                                                    deleteFunction={() => handleDeleteClient(client.id)}
+                                                    deleteFunction={canDelete ? () => handleDeleteClient(client.id) : undefined}
                                                     deleteTooltip="Eliminar cliente"
                                                 />
                                             </div>

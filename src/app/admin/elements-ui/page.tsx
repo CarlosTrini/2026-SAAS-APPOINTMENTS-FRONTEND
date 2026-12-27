@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { notFound } from "next/navigation";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 import ComponentCard from "@/components/common/ComponentCard";
 import { useModal } from "@/hooks/useModal";
@@ -62,6 +63,10 @@ import {
 } from "lucide-react";
 
 export default function ElementsUiPage() {
+  if (process.env.NODE_ENV !== "development") {
+    notFound();
+  }
+
   // State for interactive demos
   const [radioValue, setRadioValue] = useState<string>("pro");
   const [radioSmValue, setRadioSmValue] = useState<string>("opt1");

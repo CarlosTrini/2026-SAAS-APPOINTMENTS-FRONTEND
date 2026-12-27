@@ -59,7 +59,9 @@ const CalendarView = ({
 
     // STORE
     const { currentHeadquarter } = useHeadquarterStore();
-    const { userInfo } = useUserStore();
+    const { userInfo, hasPermission } = useUserStore();
+    const canCreateAppointment = hasPermission("appointments:create");
+    const canUpdateAppointment = hasPermission("appointments:update");
 
 
 
@@ -188,6 +190,7 @@ const CalendarView = ({
     };
 
     const handleDateClick = (info: DateClickInfo) => {
+        if (!canCreateAppointment) return;
         if (!isWithinBussinessHours(info.date, info.allDay)) return;
         const clickedDate = format(info.date, "yyyy-MM-dd");
         const clickedTime = info.allDay ? "10:00" : format(info.date, "HH:mm");
@@ -278,8 +281,8 @@ const CalendarView = ({
 
                         allDaySlot={false}
                         nowIndicator={true}
-                        editable={true}
-                        selectable={true}
+                        editable={canUpdateAppointment}
+                        selectable={canCreateAppointment}
                         height="auto"
                         events={calendarEvents}
                         dateClick={handleDateClick}

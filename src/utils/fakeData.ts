@@ -35,7 +35,7 @@ import {
     PERMISSIONS_EMPLOYEE,
     PERMISSIONS_RECEPTIONIST,
 } from "@/utils/constants";
-import type { Headquarters, StatusHeadquarter } from "@/types/headquarters";
+import type { HeadquarterClosure, Headquarters, StatusHeadquarter } from "@/types/headquarters";
 import { buildStaffSchedule } from "./schedulesBuilder";
 
 // ==========================================
@@ -451,6 +451,29 @@ export const mockHeadquarters: Headquarters[] = hqInput.map(({ organization: _or
     createdAt: "2026-06-01T09:00:00.000Z",
     updatedAt: "2026-11-15T10:00:00.000Z",
 }));
+
+export const mockHeadquarterClosures: HeadquarterClosure[] = [
+    {
+        id: "closure-dental-hq-04-1",
+        idOrganization: MOCK_ORGANIZATION_ID,
+        idHeadquarter: "dental-hq-04",
+        startsAt: addDays(new Date(), 2).toISOString(),
+        endsAt: addDays(new Date(), 4).toISOString(),
+        reason: "Mantenimiento programado de sillones y esterilizador",
+        createdAt: addDays(new Date(), -2).toISOString(),
+        updatedAt: addDays(new Date(), -2).toISOString(),
+    },
+    {
+        id: "closure-tattoo-hq-03-1",
+        idOrganization: MOCK_ORGANIZATION_ID_3,
+        idHeadquarter: "tattoo-hq-03",
+        startsAt: addDays(new Date(), 3).toISOString(),
+        endsAt: addDays(new Date(), 5).toISOString(),
+        reason: "Remodelación de cabina principal",
+        createdAt: addDays(new Date(), -2).toISOString(),
+        updatedAt: addDays(new Date(), -2).toISOString(),
+    },
+];
 
 // ==========================================
 // 2. PERSONAL (staff) Y AUSENCIAS (staff_time_off) — Máx. 10 por empresa (Óptica: 2)

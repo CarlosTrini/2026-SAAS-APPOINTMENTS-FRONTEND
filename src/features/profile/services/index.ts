@@ -97,4 +97,52 @@ export const ProfileActionService = {
             throw error;
         }
     },
+
+    // Verifica el correo del colaborador autenticado (en backend real: POST /profile/verify-email)
+    verifyMyEmail: async function (idStaff: string): Promise<ProfileResponse> {
+        await mockDelay(400);
+        try {
+            if (!idStaff) throw new Error("No se encontró la sesión del usuario");
+
+            const idx = mockStaff.findIndex((s) => s.id === idStaff);
+            if (idx === -1) throw new Error("No se encontró el perfil a verificar");
+
+            mockStaff[idx] = {
+                ...mockStaff[idx],
+                emailVerified: true,
+                updatedAt: getDateInfo().iso,
+            };
+
+            return buildProfileResponse(mockStaff[idx]);
+        } catch (error) {
+            console.error("verifyMyEmail =>", error);
+            throw error;
+        }
+    },
+
+    // Actualiza la foto de perfil (en backend real: POST /profile/avatar con FormData)
+    updateMyAvatar: async function (
+        idStaff: string,
+        imageUrl: string
+    ): Promise<ProfileResponse> {
+        await mockDelay(350);
+        try {
+            if (!idStaff) throw new Error("No se encontró la sesión del usuario");
+            if (!imageUrl) throw new Error("No se recibió ninguna imagen válida");
+
+            const idx = mockStaff.findIndex((s) => s.id === idStaff);
+            if (idx === -1) throw new Error("No se encontró el perfil a actualizar");
+
+            mockStaff[idx] = {
+                ...mockStaff[idx],
+                image: imageUrl,
+                updatedAt: getDateInfo().iso,
+            };
+
+            return buildProfileResponse(mockStaff[idx]);
+        } catch (error) {
+            console.error("updateMyAvatar =>", error);
+            throw error;
+        }
+    },
 };

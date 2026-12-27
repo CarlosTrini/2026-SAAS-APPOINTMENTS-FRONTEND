@@ -13,7 +13,7 @@ import type {
     TimeOffType,
     UserSystem,
 } from "./systemTypes";
-import type { StatusHeadquarter } from "./headquarters";
+import type { Headquarters, StatusHeadquarter } from "./headquarters";
 
 // Respuesta estandar de paginacion para consultas a la base de datos
 export interface ResponseDataPaginated<T> {
@@ -35,6 +35,45 @@ export interface AuthLoginResponse {
     organization: Organization | null;
 }
 
+export interface AuthRegisterPayload {
+    // Propietario (Owner)
+    name: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    password: string;
+    // Organización
+    organizationName: string;
+    countryCode: string;
+    defaultCurrency: string;
+    defaultTimezone: string;
+    // Sede matriz
+    headquarterName: string;
+    headquarterAddress: string;
+    headquarterCity: string;
+    headquarterState: string;
+}
+
+export interface AuthRegisterResponse {
+    user: UserSystem;
+    organization: Organization;
+    headquarter: Headquarters;
+}
+
+export interface ForgotPasswordResponse {
+    message: string;
+    mockResetToken?: string;
+}
+
+export interface ResetPasswordPayload {
+    token: string;
+    password: string;
+}
+
+export interface ResetPasswordResponse {
+    message: string;
+}
+
 // ============================================== SERVICES
 export interface ServiceMetrics {
     total: number;
@@ -51,6 +90,11 @@ export type ServicePayload = Omit<Service, "id" | "idOrganization" | "createdAt"
     createdAt?: string;
     updatedAt?: string;
 };
+
+export interface CreateServiceCategoryPayload {
+    idOrganization: string;
+    name: string;
+}
 
 // ============================================== APPOINTMENTS
 export interface AppointmentEnriched extends Appointments {
@@ -216,6 +260,13 @@ export interface HeadquarterSummaryItem {
 }
 
 // ============================================== HEADQUARTERS
+export interface CreateHeadquarterClosurePayload {
+    idOrganization: string;
+    idHeadquarter: string;
+    startsAt: string;
+    endsAt: string;
+    reason?: string;
+}
 
 // ============================================== PROFILE
 // Datos completos del colaborador + nombres legibles de organización y sedes (para UI solo lectura)

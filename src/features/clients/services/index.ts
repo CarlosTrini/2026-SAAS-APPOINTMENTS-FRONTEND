@@ -272,6 +272,17 @@ export const ClientsActionService = {
         }
     },
 
+    getOrgTags: async function (idOrg?: string): Promise<string[]> {
+        await mockDelay(150);
+        const tagSet = new Set<string>();
+        mockClients
+            .filter((c) => (idOrg ? c.idOrganization === idOrg : true))
+            .forEach((c) => {
+                c.tags?.forEach((t) => tagSet.add(t));
+            });
+        return Array.from(tagSet).sort((a, b) => a.localeCompare(b));
+    },
+
     addClientHistory: async function (
         entry: ClientHistoryPayload
     ): Promise<ClientHistoryEnriched> {

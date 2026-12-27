@@ -32,6 +32,7 @@ import { usePagination } from "@/hooks/usePagination";
 import Pagination from "@/components/ui/table/Pagination";
 import { useParamsUrl } from "@/hooks/useParamsUrl";
 import { useHeadquarterStore } from "@/store/useHeadquarterStore";
+import { useUserStore } from "@/store/useUserStore";
 import EmptyDataFilters from "@/components/common/EmptyDataFilters";
 import { ROUTES_LINKS } from "@/utils/constants";
 import Link from "next/link";
@@ -59,6 +60,7 @@ const ROLE_CONFIG: Record<
     Staff["role"],
     { label: string; color: "primary" | "info" | "success" | "warning" }
 > = {
+    owner: { label: "Propietario", color: "warning" },
     administrator: { label: "Administrador", color: "primary" },
     employee: { label: "Empleado", color: "success" },
     receptionist: { label: "Recepcionista", color: "info" },
@@ -100,6 +102,10 @@ const StaffTable: React.FC = () => {
     } = usePagination({ initLimit: 10, initPage: 1 }); // ESTE ES NECESARIO CADA QUE SE USE EL PAGINADOR
     const { updateAddParam, deleteParam, getParam } = useParamsUrl();
     const { currentHeadquarter } = useHeadquarterStore();
+    const { hasPermission } = useUserStore();
+    const canCreate = hasPermission("staff:create");
+    const canUpdate = hasPermission("staff:update");
+    const canDelete = hasPermission("staff:delete");
 
 
     // STATES
@@ -215,15 +221,17 @@ const StaffTable: React.FC = () => {
 
 
                     {/* botón nuevo empleado */}
-                    <div className="text-end mb-3 sm:mb-0">
-                        <Link
-                            href={ROUTES_LINKS.staff_new_route}
-                            className="flex items-center gap-1.5 py-1.5 px-2 rounded-lg text-xs bg-brand dark:bg-brand-dark text-gray-light hover:bg-brand-dark dark:hover:bg-brand/30 transition cursor-pointer"
-                            aria-label="Agregar nuevo personal"
-                        >
-                            <UserPlusIcon className="size-3" />Añadir Personal
-                        </Link>
-                    </div>
+                    {canCreate && (
+                        <div className="text-end mb-3 sm:mb-0">
+                            <Link
+                                href={ROUTES_LINKS.staff_new_route}
+                                className="flex items-center gap-1.5 py-1.5 px-2 rounded-lg text-xs bg-brand dark:bg-brand-dark text-gray-light hover:bg-brand-dark dark:hover:bg-brand/30 transition cursor-pointer"
+                                aria-label="Agregar nuevo personal"
+                            >
+                                <UserPlusIcon className="size-3" />Añadir Personal
+                            </Link>
+                        </div>
+                    )}
 
                 </div>
 
@@ -430,12 +438,14 @@ const StaffTable: React.FC = () => {
 
                                                         {/* 7. Acciones */}
                                                         <TableCell className="px-5 py-4 text-right whitespace-nowrap">
-                                                            <ButtonsActions
-                                                                editHref={ROUTES_LINKS.staff_edit_route(staff.id)}
-                                                                deleteFunction={() => handleDeleteStaff(staff.id)}
-                                                                editTooltip="Editar personal"
-                                                                deleteTooltip="Eliminar personal"
-                                                            />
+                                                            {(canUpdate || canDelete) && (
+                                                                <ButtonsActions
+                                                                    editHref={canUpdate ? ROUTES_LINKS.staff_edit_route(staff.id) : undefined}
+                                                                    deleteFunction={canDelete ? () => handleDeleteStaff(staff.id) : undefined}
+                                                                    editTooltip="Editar personal"
+                                                                    deleteTooltip="Eliminar personal"
+                                                                />
+                                                            )}
                                                         </TableCell>
                                                     </TableRow>
                                                 );
@@ -566,12 +576,14 @@ const StaffTable: React.FC = () => {
                                                     <div className="p-1.5 rounded-lg border border-gray-light dark:border-gray/50">
                                                         <CopyInfoContact email={staff?.email} phone={staff?.phone} emergencyPhone={staff?.emergencyContactPhone} />
                                                     </div>
-                                                    <ButtonsActions
-                                                        editHref={ROUTES_LINKS.staff_edit_route(staff.id)}
-                                                        deleteFunction={() => handleDeleteStaff(staff.id)}
-                                                        editTooltip="Editar personal"
-                                                        deleteTooltip="Eliminar personal"
-                                                    />
+                                                    {(canUpdate || canDelete) && (
+                                                        <ButtonsActions
+                                                            editHref={canUpdate ? ROUTES_LINKS.staff_edit_route(staff.id) : undefined}
+                                                            deleteFunction={canDelete ? () => handleDeleteStaff(staff.id) : undefined}
+                                                            editTooltip="Editar personal"
+                                                            deleteTooltip="Eliminar personal"
+                                                        />
+                                                    )}
                                                 </div>
                                             </div>
                                         </article>

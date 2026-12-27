@@ -32,6 +32,7 @@ import { usePagination } from "@/hooks/usePagination";
 import Pagination from "@/components/ui/table/Pagination";
 import { useParamsUrl } from "@/hooks/useParamsUrl";
 import { useHeadquarterStore } from "@/store/useHeadquarterStore";
+import { useUserStore } from "@/store/useUserStore";
 import EmptyDataFilters from "@/components/common/EmptyDataFilters";
 import { ROUTES_LINKS } from "@/utils/constants";
 import Alert from "@/components/ui/alert/Alert";
@@ -72,6 +73,10 @@ const ServicesTable: React.FC = () => {
     } = usePagination({ initLimit: 10, initPage: 1 });
     const { updateAddParam, deleteParam, getParam } = useParamsUrl();
     const { currentHeadquarter } = useHeadquarterStore();
+    const { hasPermission } = useUserStore();
+    const canCreate = hasPermission("services:create");
+    const canUpdate = hasPermission("services:update");
+    const canDelete = hasPermission("services:delete");
 
     // STATES
     const [toggleTable, setToggleTable] = useState<"table" | "cards">("table");
@@ -175,16 +180,18 @@ const ServicesTable: React.FC = () => {
                     </div>
 
                     {/* Botón nuevo servicio */}
-                    <div className="text-end mb-3 sm:mb-0">
-                        <Link
-                            href={ROUTES_LINKS.service_new_route}
-                            className="inline-flex items-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs bg-brand dark:bg-brand-dark text-gray-light hover:bg-brand-dark dark:hover:bg-brand/30 transition cursor-pointer"
-                            aria-label="Agregar nuevo servicio"
-                        >
-                            <Plus className="size-3.5" />
-                            Añadir Servicio
-                        </Link>
-                    </div>
+                    {canCreate && (
+                        <div className="text-end mb-3 sm:mb-0">
+                            <Link
+                                href={ROUTES_LINKS.service_new_route}
+                                className="inline-flex items-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs bg-brand dark:bg-brand-dark text-gray-light hover:bg-brand-dark dark:hover:bg-brand/30 transition cursor-pointer"
+                                aria-label="Agregar nuevo servicio"
+                            >
+                                <Plus className="size-3.5" />
+                                Añadir Servicio
+                            </Link>
+                        </div>
+                    )}
                 </div>
 
                 {/* Contenedor con Fallback */}
@@ -386,12 +393,14 @@ const ServicesTable: React.FC = () => {
 
                                                             {/* 6. Acciones */}
                                                             <TableCell className="px-5 py-4 text-right whitespace-nowrap">
-                                                                <ButtonsActions
-                                                                    editHref={ROUTES_LINKS.service_edit_route(service.id)}
-                                                                    deleteFunction={() => handleDeleteService(service.id)}
-                                                                    editTooltip="Editar servicio"
-                                                                    deleteTooltip="Eliminar servicio"
-                                                                />
+                                                                {(canUpdate || canDelete) && (
+                                                                    <ButtonsActions
+                                                                        editHref={canUpdate ? ROUTES_LINKS.service_edit_route(service.id) : undefined}
+                                                                        deleteFunction={canDelete ? () => handleDeleteService(service.id) : undefined}
+                                                                        editTooltip="Editar servicio"
+                                                                        deleteTooltip="Eliminar servicio"
+                                                                    />
+                                                                )}
                                                             </TableCell>
                                                         </TableRow>
                                                     );
@@ -513,12 +522,14 @@ const ServicesTable: React.FC = () => {
                                                             </span>
                                                         </div>
 
-                                                        <ButtonsActions
-                                                            editHref={ROUTES_LINKS.service_edit_route(service.id)}
-                                                            deleteFunction={() => handleDeleteService(service.id)}
-                                                            editTooltip="Editar servicio"
-                                                            deleteTooltip="Eliminar servicio"
-                                                        />
+                                                        {(canUpdate || canDelete) && (
+                                                            <ButtonsActions
+                                                                editHref={canUpdate ? ROUTES_LINKS.service_edit_route(service.id) : undefined}
+                                                                deleteFunction={canDelete ? () => handleDeleteService(service.id) : undefined}
+                                                                editTooltip="Editar servicio"
+                                                                deleteTooltip="Eliminar servicio"
+                                                            />
+                                                        )}
                                                     </div>
                                                 </div>
                                             </article>

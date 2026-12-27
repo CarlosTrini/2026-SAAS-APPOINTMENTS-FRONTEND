@@ -22,9 +22,13 @@ interface Props {
 }
 
 const DashboardHeader = ({ refreshDashboardQueries, setFeedback }: Props) => {//({ onNewSchedule, onNewClient }: Props) => {
-    const { userInfo } = useUserStore();
+    const { userInfo, hasPermission } = useUserStore();
     const { currentHeadquarter } = useHeadquarterStore();
     const todayFormatted = getDateInfo().dateLong;
+
+    const canCreateAppointment = hasPermission("appointments:create");
+    const canCreateClient = hasPermission("clients:create");
+    const canReadAppointments = hasPermission("appointments:read");
 
     // STATES
     const [isClientModalOpen, setIsClientModalOpen] = useState(false);
@@ -55,23 +59,29 @@ const DashboardHeader = ({ refreshDashboardQueries, setFeedback }: Props) => {//
 
                 {/* Accesos rápidos */}
                 <div className="flex flex-wrap justify-around sm:justify-end items-center gap-2 shrink-0">
-                    <Button type="button" size="sm" onClick={handleOpenNewAppointment}>
-                        <CalendarPlus className="size-4" />
-                        Nueva cita
-                    </Button>
+                    {canCreateAppointment && (
+                        <Button type="button" size="sm" onClick={handleOpenNewAppointment}>
+                            <CalendarPlus className="size-4" />
+                            Nueva cita
+                        </Button>
+                    )}
 
-                    <Button type="button" variant="outline" size="sm" onClick={() => setIsClientModalOpen(true)}>
-                        <UserPlus className="size-4" />
-                        Nuevo cliente
-                    </Button>
+                    {canCreateClient && (
+                        <Button type="button" variant="outline" size="sm" onClick={() => setIsClientModalOpen(true)}>
+                            <UserPlus className="size-4" />
+                            Nuevo cliente
+                        </Button>
+                    )}
 
-                    <Link
-                        href={ROUTES_LINKS.appointments_route}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-gray/20 dark:border-white/15 text-gray-dark dark:text-light-accent hover:border-brand hover:text-brand dark:hover:text-brand-light transition"
-                    >
-                        <CalendarDays className="size-4" />
-                        Ver agenda
-                    </Link>
+                    {canReadAppointments && (
+                        <Link
+                            href={ROUTES_LINKS.appointments_route}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-gray/20 dark:border-white/15 text-gray-dark dark:text-light-accent hover:border-brand hover:text-brand dark:hover:text-brand-light transition"
+                        >
+                            <CalendarDays className="size-4" />
+                            Ver agenda
+                        </Link>
+                    )}
                 </div>
             </section>
 

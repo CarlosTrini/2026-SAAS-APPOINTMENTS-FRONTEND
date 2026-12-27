@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/utils";
 
@@ -53,14 +54,17 @@ export const Modal: React.FC<ModalProps> = ({
     };
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === "undefined") return null;
 
   const contentClasses = isFullscreen
     ? "w-full h-full p-6 sm:p-8"
     : "relative w-full max-w-lg rounded-3xl border border-gray/15 dark:border-white/30 bg-light-accent dark:bg-black shadow-2xl p-6 sm:p-7 animate-in fade-in zoom-in-95 duration-200";
 
-  return (
-    <div className="modal fixed inset-0 z-99999 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+  return createPortal(
+    <div
+      className="modal fixed inset-0 z-99999 flex items-center justify-center p-4 sm:p-6 overflow-y-auto whitespace-normal text-left"
+      onClick={(e) => e.stopPropagation()}
+    >
 
       {!isFullscreen && (
         <div
@@ -109,6 +113,7 @@ export const Modal: React.FC<ModalProps> = ({
         {/* Contenido del modal */}
         <div>{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

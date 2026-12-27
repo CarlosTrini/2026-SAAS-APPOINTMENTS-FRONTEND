@@ -158,9 +158,17 @@ const AddOrEditClientModal: React.FC<Props> = ({
     }
 
 
+    // Catálogo de etiquetas existentes de la organización (sugerencias rápidas sin duplicados)
+    const { data: orgTags = [] } = useQuery<string[]>({
+        queryKey: ["clients-org-tags", userInfo?.idOrganization],
+        queryFn: () => ClientsActionService.getOrgTags(userInfo?.idOrganization),
+        enabled: isOpen && Boolean(userInfo?.idOrganization),
+    });
+
     // EFFECT Y WATCHS
     const currentTags = watch("tags") || [];
     const watchPhone = watch("phone") || "";
+    const suggestedTags = orgTags.filter((t) => !currentTags.includes(t));
 
     // Sincronizar valores al abrir modal
     useEffect(() => {
@@ -403,6 +411,25 @@ const AddOrEditClientModal: React.FC<Props> = ({
                                     Agregar
                                 </Button>
                             </div>
+
+                            {suggestedTags.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                                    <span className="text-[11px] system-text-theme-muted">Sugerencias:</span>
+                                    {suggestedTags.map((tag) => (
+                                        <button
+                                            key={tag}
+                                            type="button"
+                                            onClick={() =>
+                                                setValue("tags", [...currentTags, tag], { shouldDirty: true })
+                                            }
+                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border border-gray/20 dark:border-white/15 hover:border-brand hover:text-brand system-text-theme-light-gray transition-colors cursor-pointer"
+                                        >
+                                            <Plus className="size-2.5" />
+                                            {tag}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
 
                             {currentTags.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 mt-2">

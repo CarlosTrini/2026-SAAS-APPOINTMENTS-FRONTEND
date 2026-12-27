@@ -201,7 +201,7 @@ export default function SignInView() {
                             </label>
                         </div>
                         <Link
-                            href="/reset-password"
+                            href={ROUTES_LINKS.forgot_password_route}
                             className="text-xs sm:text-sm font-medium text-brand hover:underline dark:text-brand-light transition-colors"
                         >
                             ¿Olvidaste tu contraseña?
