@@ -4,10 +4,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-// ZUSTAND
+// ZUSTAND & HOOKS
 import { useHeadquarterStore } from "@/store/useHeadquarterStore";
 import { useUserStore } from "@/store/useUserStore";
-import { useOrganizationStore } from "@/store/useOrganizationStore";
+import { useLogout } from "@/hooks/useLogout";
 
 // TANSTACK QUERY
 import { useQuery } from '@tanstack/react-query';
@@ -36,19 +36,17 @@ import {
     Sparkles,
     Loader2,
 } from "lucide-react";
-import { ROUTES_LINKS } from "@/utils/constants";
-import { deleteCookieToken } from "@/utils/cookieActionsToken";
 
 export default function OverlayView() {
 
 
-    // ROUTER
+    // ROUTER & HOOKS
     const Navigate = useRouter();
+    const { logout } = useLogout();
 
     // ZUSTAND STORES
-    const { allHeadquarters, setCurrentHeadquarter, currentHeadquarter, clearHeadquarter } = useHeadquarterStore();
-    const { userInfo, userRole, clearAllSession } = useUserStore();
-    const { clearOrganization } = useOrganizationStore();
+    const { allHeadquarters, setCurrentHeadquarter, currentHeadquarter } = useHeadquarterStore();
+    const { userInfo, userRole } = useUserStore();
 
     // LOCAL STATE
     const [selectedHqId, setSelectedHqId] = useState<string | null>(null);
@@ -88,11 +86,7 @@ export default function OverlayView() {
 
     // HANDLER LOGOUT
     const handleLogout = () => {
-        clearAllSession();
-        clearHeadquarter();
-        clearOrganization();
-        deleteCookieToken();
-        Navigate.push(ROUTES_LINKS.signin_route);
+        logout();
     };
 
     const userName = userInfo?.name ? `${userInfo.name} ${userInfo?.lastName || ''}`.trim() : 'Colaborador';

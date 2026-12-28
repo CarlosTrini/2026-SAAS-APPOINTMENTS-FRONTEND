@@ -1,32 +1,25 @@
 "use client";
 
 import { useClickOutside } from "@/hooks/useClickOutside";
-import { useRouter } from "next/navigation";
-import { ChevronDown, User, Settings, LogOut, CheckCheck } from "lucide-react";
+import { ChevronDown, User, LogOut, CheckCheck } from "lucide-react";
 import { cn } from "@/utils";
 import { useRef, useState } from "react";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
 import Badge from "../ui/badge/Badge";
 import { useUserStore } from "@/store/useUserStore";
-import { useHeadquarterStore } from "@/store/useHeadquarterStore";
-import { useOrganizationStore } from "@/store/useOrganizationStore";
-import { deleteCookieToken } from "@/utils/cookieActionsToken";
+import { useLogout } from "@/hooks/useLogout";
 import { ROUTES_LINKS } from "@/utils/constants";
 import AvatarSystem from "../shared/AvatarSystem";
 
 export default function UserDropdown() {
-  // HOOKS
-  const Navigate = useRouter();
-
   // STATES
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // ZUSTAN - STORE
-  const { clearAllSession, userInfo, userRole } = useUserStore();
-  const { clearHeadquarter } = useHeadquarterStore();
-  const { clearOrganization } = useOrganizationStore();
+  // ZUSTAN - STORE & HOOKS
+  const { userInfo, userRole } = useUserStore();
+  const { logout, isPendingLogout } = useLogout();
 
   // FUNCTIONS
 
@@ -43,11 +36,7 @@ export default function UserDropdown() {
   };
 
   const closeSession = () => {
-    clearAllSession();
-    clearHeadquarter();
-    clearOrganization();
-    deleteCookieToken();
-    Navigate.push(ROUTES_LINKS.signin_route);
+    logout();
   };
 
   // RENDER
@@ -124,27 +113,19 @@ export default function UserDropdown() {
               <span>Mi Perfil</span>
             </DropdownItem>
           </li>
-          {/* <li>
-            <DropdownItem
-              onItemClick={closeDropdown}
-              tag="a"
-              href="/settings"
-              className="group flex items-center gap-2.5 rounded-lg px-3 py-2 text-theme-sm font-medium text-gray-dark hover:bg-light hover:text-gray-dark dark:text-gray-light dark:hover:bg-light-accent/5 dark:hover:text-gray-light"
-            >
-              <Settings className="h-4 w-4 text-gray dark:text-gray-light" />
-              <span>Configuración</span>
-            </DropdownItem>
-          </li> */}
+
         </ul>
 
         {/* Cerrar Sesión */}
         <div className="mt-2 border-t border-gray-light pt-2 dark:border-gray/30">
           <button
+            type="button"
+            disabled={isPendingLogout}
             onClick={closeSession}
-            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-theme-sm font-medium text-error hover:bg-error/10 dark:hover:bg-error/15 cursor-pointer transition-colors"
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-theme-sm font-medium text-error hover:bg-error/10 dark:hover:bg-error/15 disabled:opacity-60 cursor-pointer transition-colors"
           >
             <LogOut className="h-4 w-4 text-error" />
-            <span>Cerrar Sesión</span>
+            <span>{isPendingLogout ? "Cerrando sesión..." : "Cerrar Sesión"}</span>
           </button>
         </div>
       </Dropdown>

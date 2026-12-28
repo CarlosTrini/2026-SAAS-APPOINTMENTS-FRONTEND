@@ -6,6 +6,8 @@ import type { CreateHeadquarterClosurePayload } from "@/types/apiTypes";
 import { mockDelay, mockHeadquarterClosures, mockHeadquarters } from "@/utils/fakeData";
 import { AddUpdateHeadquartersData } from "../schemas/AddUpdateHeadquartersSchema";
 import { getDateInfo } from "@/utils/dates";
+import { apiClient } from "@/lib/axios";
+import { catchErrorsMsg } from "@/lib/api/catchErrorsMsg";
 
 export const HeadquartersActionService = {
 
@@ -30,22 +32,23 @@ export const HeadquartersActionService = {
 
     getHqsById: async (idHq: string): Promise<Headquarters> => {
         try {
+            const response = await apiClient.get(`/headquarters/${idHq}`);
+            return response.data;
 
-            await mockDelay();
+            // await mockDelay();
 
-            if (!idHq) {
-                throw new Error('El id de la sede es necesario')
-            }
+            // if (!idHq) {
+            //     throw new Error('El id de la sede es necesario')
+            // }
 
-            const sedeFounded = mockHeadquarters.find(hq => idHq == hq.id);
+            // const sedeFounded = mockHeadquarters.find(hq => idHq == hq.id);
 
-            if (!sedeFounded) throw new Error('No se encontro la sede con el id proporcionado')
+            // if (!sedeFounded) throw new Error('No se encontro la sede con el id proporcionado')
 
-            return sedeFounded;
+            // return sedeFounded;
 
         } catch (error) {
-            console.error('getHqsById', error);
-            throw error;
+            catchErrorsMsg(error, 'No se pudo obtener la sede');
         }
     },
 

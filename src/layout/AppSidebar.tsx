@@ -2,13 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { cn } from "@/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSidebar } from "../context/SidebarContext";
 import { useUserStore } from "@/store/useUserStore";
-import { useHeadquarterStore } from "@/store/useHeadquarterStore";
 import { useOrganizationStore } from "@/store/useOrganizationStore";
+import { useLogout } from "@/hooks/useLogout";
 import {
   LayoutDashboard,
   Layers,
@@ -23,7 +23,6 @@ import {
 } from "lucide-react";
 import type { SidebarNavItem } from "@/types/navTypes";
 import { PREFIX_PATH_ADMIN, ROUTES_LINKS } from "@/utils/constants";
-import { deleteCookieToken } from "@/utils/cookieActionsToken";
 import SelectHeadquarters from "@/components/selectHeadquarters/SelectHeadquarters";
 import AvatarSystem from "@/components/shared/AvatarSystem";
 
@@ -121,7 +120,7 @@ const navigationSections: NavigationSection[] = [
 const AppSidebar: React.FC = () => {
   // HOOKS
   const pathname = usePathname();
-  const Navigate = useRouter();
+  const { logout } = useLogout();
 
   // STATES
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({});
@@ -130,9 +129,8 @@ const AppSidebar: React.FC = () => {
 
   // ZUSTAN - STORE
   const { isExpanded, isMobileOpen, isHovered, setIsHovered, toggleMobileSidebar } = useSidebar();
-  const { clearAllSession, userInfo, hasPermission } = useUserStore();
-  const { clearHeadquarter } = useHeadquarterStore();
-  const { clearOrganization, currentOrganization } = useOrganizationStore();
+  const { userInfo, hasPermission } = useUserStore();
+  const { currentOrganization } = useOrganizationStore();
 
 
 
@@ -158,11 +156,7 @@ const AppSidebar: React.FC = () => {
   };
 
   const closeSession = () => {
-    clearAllSession();
-    clearHeadquarter();
-    clearOrganization();
-    deleteCookieToken();
-    Navigate.push(ROUTES_LINKS.signin_route);
+    logout();
   };
 
   // Detectar y abrir submenú activo al cargar ruta

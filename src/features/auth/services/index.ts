@@ -19,6 +19,9 @@ import type {
 } from "@/types/apiTypes";
 import type { Organization, Staff } from "@/types/systemTypes";
 import type { Headquarters } from "@/types/headquarters";
+import { apiClient } from "@/lib/axios";
+import axios from "axios";
+import { catchErrorsMsg } from "@/lib/api/catchErrorsMsg";
 
 const slugify = (value: string): string =>
     value
@@ -31,39 +34,43 @@ const slugify = (value: string): string =>
 export const AuthActionService = {
     authLogin: async (data: authLoginData): Promise<AuthLoginResponse> => {
         try {
-            const staffMember = mockStaff.find(
-                (item) =>
-                    item.email.toLocaleLowerCase().trim() ===
-                    data.email.toLocaleLowerCase().trim()
-            );
 
-            // Por mock se evalúa solo el email; en backend real se valida password_hash
-            if (!staffMember) throw new Error("Credenciales inválidas.");
+            delete data.rememberMe;
+            const response = await apiClient.post('/auth/login', data);
+            if (!response?.data) throw new Error("No se pudo obtener la respuesta del servidor.");
+            return response.data as AuthLoginResponse;
 
-            const organization =
-                mockOrganizations.find((org) => org.id === staffMember.idOrganization) || null;
+            // const staffMember = mockStaff.find(
+            //     (item) =>
+            //         item.email.toLocaleLowerCase().trim() ===
+            //         data.email.toLocaleLowerCase().trim()
+            // );
 
-            return {
-                user: {
-                    id: staffMember.id,
-                    idOrganization: staffMember.idOrganization,
-                    token: "soy-un-token-fake",
-                    idHeadquarters: staffMember.idHeadquarters,
-                    name: staffMember.name,
-                    lastName: staffMember.lastName,
-                    email: staffMember.email,
-                    emailVerified: staffMember.emailVerified ?? false,
-                    role: staffMember.role,
-                    permissions: staffMember.permissions ?? [],
-                    image: staffMember.image,
-                    status: staffMember.status,
-                },
-                organization,
-            };
+            // // Por mock se evalúa solo el email; en backend real se valida password_hash
+            // if (!staffMember) throw new Error("Credenciales inválidas.");
+
+            // const organization =
+            //     mockOrganizations.find((org) => org.id === staffMember.idOrganization) || null;
+
+            // return {
+            //     user: {
+            //         id: staffMember.id,
+            //         idOrganization: staffMember.idOrganization,
+            //         token: "soy-un-token-fake",
+            //         idHeadquarters: staffMember.idHeadquarters,
+            //         name: staffMember.name,
+            //         lastName: staffMember.lastName,
+            //         email: staffMember.email,
+            //         emailVerified: staffMember.emailVerified ?? false,
+            //         role: staffMember.role,
+            //         permissions: staffMember.permissions ?? [],
+            //         image: staffMember.image,
+            //         status: staffMember.status,
+            //     },
+            //     organization,
+            // };
         } catch (error: unknown) {
-            console.error("AUTH-LOGIN ==>", error);
-            const message = error instanceof Error ? error.message : "Error al autenticar";
-            throw new Error(message);
+            catchErrorsMsg(error, 'Revisar credenciales');
         }
     },
 
@@ -179,6 +186,17 @@ export const AuthActionService = {
             const message =
                 error instanceof Error ? error.message : "No se pudo completar el registro.";
             throw new Error(message);
+        }
+    },
+
+    authLogout: async (): Promise<boolean> => {
+        try {
+            const response = await apiClient.post('/auth/logout');
+
+            return response.status === 200;
+
+        } catch (error: unknown) {
+            catchErrorsMsg(error, 'Error al cerrar sesión');
         }
     },
 

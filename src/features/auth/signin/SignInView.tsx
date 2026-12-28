@@ -74,7 +74,6 @@ export default function SignInView() {
         mutationFn: (data: authLoginData) => AuthActionService.authLogin(data),
         onSuccess: (res) => {
             const dataUser = res.user;
-
             if (dataUser) {
                 saveCookieToken(dataUser.token);
                 setToken(dataUser.token);
