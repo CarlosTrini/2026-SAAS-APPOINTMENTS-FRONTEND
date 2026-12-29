@@ -49,6 +49,7 @@ import EditHeadquartersSkeleton from "./EditHeadquartersSkeleton";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import ErrorMsgInput from "@/components/form/ErrorMsgInput";
+import Tooltip from "@/components/ui/tooltip/Tooltip";
 
 interface Props {
     idHeadquarter?: string;
@@ -88,7 +89,6 @@ const AddOrEditHeadquarters: React.FC<Props> = ({
         mutationKey: ["create-headquarter-closure", idHeadquarter],
         mutationFn: () =>
             HeadquartersActionService.createHeadquarterClosure({
-                idOrganization: userInfo?.idOrganization || "",
                 idHeadquarter: idHeadquarter || "",
                 startsAt: new Date(`${closureForm.startsAt}T00:00:00`).toISOString(),
                 endsAt: new Date(`${closureForm.endsAt}T23:59:59`).toISOString(),
@@ -103,7 +103,7 @@ const AddOrEditHeadquarters: React.FC<Props> = ({
     const { mutate: removeClosure } = useMutation({
         mutationKey: ["delete-headquarter-closure"],
         mutationFn: (idClosure: string) =>
-            HeadquartersActionService.deleteHeadquarterClosure(idClosure),
+            HeadquartersActionService.deleteHeadquarterClosure(idHeadquarter || '', idClosure),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["headquarter-closures", idHeadquarter] });
         },
@@ -129,6 +129,8 @@ const AddOrEditHeadquarters: React.FC<Props> = ({
         mutationFn: (data: AddUpdateHeadquartersData) => HeadquartersActionService.updateHeadquarter(data),
         onSuccess: () => {
             refetch();
+            queryClient.invalidateQueries({ queryKey: ["headquarters-cards", userInfo?.idOrganization] });
+
         },
         onError: (error: any) => {
             console.error('ERROR AL ACTUALIZAR LA SEDE ==> ', error)
@@ -146,15 +148,31 @@ const AddOrEditHeadquarters: React.FC<Props> = ({
         },
     });
 
+    // Normaliza valores null provenientes de MySQL/API a string/undefined para Zod e inputs controlados
+    const normalizedHqValues: AddUpdateHeadquartersData | undefined = hqInfo
+        ? {
+            ...hqInfo,
+            intNumber: hqInfo.intNumber ?? "",
+            neighborhood: hqInfo.neighborhood ?? "",
+            whatsapp: hqInfo.whatsapp ?? "",
+            imageUrl: hqInfo.imageUrl ?? "",
+            schedules: (hqInfo.schedules || []).map((s) => ({
+                ...s,
+                breakStartTime: s.breakStartTime ?? undefined,
+                breakEndTime: s.breakEndTime ?? undefined,
+            })),
+        }
+        : undefined;
+
     // HOOK -FORM - ZOD
-    const { handleSubmit, register, formState: { errors }, getValues, setValue, watch } = useForm<AddUpdateHeadquartersData>({
+    const { handleSubmit, register, formState: { errors, isDirty }, getValues, setValue, watch } = useForm<AddUpdateHeadquartersData>({
         resolver: zodResolver(AddUpdateHeadquartersSchema),
         defaultValues: {
             ...AddUpdateHeadquartersDefault,
             timezone: currentOrganization?.defaultTimezone || AddUpdateHeadquartersDefault.timezone,
             countryCode: currentOrganization?.countryCode || "MX",
         },
-        values: hqInfo
+        values: normalizedHqValues,
     });
     // HOOK-FORM -WATCHS
     const selectedSchedules = watch('schedules') || [];
@@ -163,15 +181,10 @@ const AddOrEditHeadquarters: React.FC<Props> = ({
     const watchedStatus = watch('status');
     const watchedCity = watch('city');
     const watchedState = watch('state');
+    const hasChanges = isDirty || files.length > 0;
+
 
     const watchedLocation = [watchedCity, watchedState].filter(Boolean).join(", ");
-
-    useEffect(() => {
-        if (isCreationMode && userInfo?.idOrganization) {
-            setValue('idOrganization', userInfo.idOrganization);
-        }
-    }, [isCreationMode, userInfo?.idOrganization, setValue]);
-
 
     // FUNCTIONS 
     const onSubmit = (data: AddUpdateHeadquartersData) => {
@@ -223,7 +236,7 @@ const AddOrEditHeadquarters: React.FC<Props> = ({
                     {/* HERO COMPACTO DE LA SEDE */}
                     <section className="relative h-44 sm:h-52 w-full rounded-2xl overflow-hidden system-generic-border shadow-theme-xs">
                         <Image
-                            src={isCreationMode ? DEFAULT_HERO_IMAGE : (hqInfo?.image || DEFAULT_HERO_IMAGE)}
+                            src={isCreationMode ? DEFAULT_HERO_IMAGE : (hqInfo?.imageUrl || DEFAULT_HERO_IMAGE)}
                             alt={isCreationMode ? "Vista predeterminada de sede" : "Imagen de la sede"}
                             fill
                             priority
@@ -691,6 +704,7 @@ const AddOrEditHeadquarters: React.FC<Props> = ({
                                     </div>
                                 </div>
 
+                                {/* para cierres de dias especiales se maneja por separado */}
                                 <div className="flex items-center gap-2">
                                     <Input
                                         type="text"
@@ -714,11 +728,11 @@ const AddOrEditHeadquarters: React.FC<Props> = ({
                                 </div>
 
                                 {closuresList.length > 0 ? (
-                                    <div className="divide-y divide-gray/10 dark:divide-white/10 rounded-xl border border-gray/15 dark:border-white/10 overflow-hidden">
+                                    <div className="md:flex flex-wrap gap-2 ">
                                         {closuresList.map((item) => (
                                             <div
                                                 key={item.id}
-                                                className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                                                className="mb-1 max-w-60 flex md:w-1/2 lg:w-full items-center justify-between gap-2 px-3 py-2 text-xs border border-brand-light rounded-md"
                                             >
                                                 <div className="min-w-0">
                                                     <span className="font-semibold text-gray-dark dark:text-light-accent">
@@ -733,7 +747,7 @@ const AddOrEditHeadquarters: React.FC<Props> = ({
                                                 <button
                                                     type="button"
                                                     onClick={() => removeClosure(item.id)}
-                                                    className="p-1 text-gray hover:text-error cursor-pointer shrink-0"
+                                                    className="p-1.5 text-gray cursor-pointer shrink-0 hover:bg-error-dark rounded-full hover:text-light transition-all duration-300"
                                                     aria-label="Eliminar cierre"
                                                 >
                                                     <Trash2 className="size-3.5" />
@@ -773,23 +787,28 @@ const AddOrEditHeadquarters: React.FC<Props> = ({
                                 typeButton="secondary"
                                 size="md"
                             >
-                                Cancelar
+                                {
+                                    !hasChanges ? 'Regresar' : 'Cancelar'
+                                }
                             </Button>
                         </Link>
-                        <Button
-                            disabled={isPendingUpdate || isPendingAdd}
-                            type="submit"
-                            variant="solid"
-                            typeButton="primary"
-                            size="md"
-                            startIcon={
-                                isPendingUpdate || isPendingAdd
-                                    ? <Loader2 className="size-4 animate-spin" />
-                                    : <Save className="size-4" />
-                            }
-                        >
-                            {isCreationMode ? "Registrar Sede" : "Guardar Cambios"}
-                        </Button>
+                        <Tooltip content={!hasChanges ? 'No hay cambios para guardar' : ''} trigger="hover" disabled={hasChanges}>
+
+                            <Button
+                                disabled={isPendingUpdate || isPendingAdd || !hasChanges}
+                                type="submit"
+                                variant="solid"
+                                typeButton="primary"
+                                size="md"
+                                startIcon={
+                                    isPendingUpdate || isPendingAdd
+                                        ? <Loader2 className="size-4 animate-spin" />
+                                        : <Save className="size-4" />
+                                }
+                            >
+                                {isCreationMode ? "Registrar Sede" : "Guardar Cambios"}
+                            </Button>
+                        </Tooltip>
                     </div>
                 </form>
             </Fallback>
@@ -805,7 +824,7 @@ const AddOrEditHeadquarters: React.FC<Props> = ({
                                     ? errorAdd?.message
                                     : 'Error en la acción de la sede'
                         }
-                        variant="error" timer={2500} position="bottom-right"
+                        variant="error" timer={2500} position="top-center"
                     />
                 )
             }

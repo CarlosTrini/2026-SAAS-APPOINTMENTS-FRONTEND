@@ -261,7 +261,6 @@ export interface HeadquarterSummaryItem {
 
 // ============================================== HEADQUARTERS
 export interface CreateHeadquarterClosurePayload {
-    idOrganization: string;
     idHeadquarter: string;
     startsAt: string;
     endsAt: string;

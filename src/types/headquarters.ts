@@ -22,7 +22,7 @@ export interface Headquarters {
     email: string;
     phone: string;
     whatsapp?: string;
-    image?: string;
+    imageUrl?: string;
     status: StatusHeadquarter;
     schedules: DaySchedule[];   // Horarios de operación de la sede
     createdAt: string;

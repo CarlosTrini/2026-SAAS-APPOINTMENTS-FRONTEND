@@ -172,15 +172,14 @@ export default function SignupView() {
                 />
 
                 {/* Indicador de pasos */}
-                <div className="mb-5 grid grid-cols-2 gap-2">
+                <div className="mb-4 grid grid-cols-2 gap-2">
                     <button
                         type="button"
                         onClick={() => setStep(1)}
-                        className={`flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                            step === 1
-                                ? "border-brand bg-brand/10 text-brand dark:text-brand-light"
-                                : "border-gray/15 dark:border-white/10 system-text-theme-muted"
-                        }`}
+                        className={`flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${step === 1
+                            ? "border-brand bg-brand/10 text-brand dark:text-brand-light"
+                            : "border-gray/15 dark:border-white/10 system-text-theme-muted"
+                            }`}
                     >
                         <UserCheck className="size-3.5" />
                         1. Propietario
@@ -188,11 +187,10 @@ export default function SignupView() {
                     <button
                         type="button"
                         onClick={handleNextStep}
-                        className={`flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                            step === 2
-                                ? "border-brand bg-brand/10 text-brand dark:text-brand-light"
-                                : "border-gray/15 dark:border-white/10 system-text-theme-muted"
-                        }`}
+                        className={`flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${step === 2
+                            ? "border-brand bg-brand/10 text-brand dark:text-brand-light"
+                            : "border-gray/15 dark:border-white/10 system-text-theme-muted"
+                            }`}
                     >
                         <Building2 className="size-3.5" />
                         2. Negocio y Sede
@@ -200,11 +198,11 @@ export default function SignupView() {
                 </div>
 
                 {/* Formulario */}
-                <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+                <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3 sm:space-y-4">
                     {step === 1 && (
                         <>
                             {/* Nombre y Apellidos */}
-                            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                            <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
                                 <div>
                                     <Label
                                         htmlFor="signup-name"
@@ -249,7 +247,7 @@ export default function SignupView() {
                             </div>
 
                             {/* Correo y Teléfono */}
-                            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:grid-cols-2 sm:gap-3.5">
                                 <div>
                                     <Label
                                         htmlFor="signup-email"
@@ -375,13 +373,13 @@ export default function SignupView() {
                     {step === 2 && (
                         <>
                             {/* Organización y Sede Matriz */}
-                            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                            <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
                                 <div>
                                     <Label
                                         htmlFor="signup-org-name"
-                                        className="text-xs font-semibold text-gray-dark dark:text-light-accent tracking-wide uppercase"
+                                        className="text-[11px] sm:text-xs font-semibold text-gray-dark dark:text-light-accent tracking-wide uppercase"
                                     >
-                                        Organización / Negocio <span className="text-error">*</span>
+                                        Organización <span className="text-error">*</span>
                                     </Label>
                                     <Input
                                         type="text"
@@ -420,7 +418,7 @@ export default function SignupView() {
                             </div>
 
                             {/* País y Moneda */}
-                            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                            <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
                                 <div>
                                     <Label
                                         htmlFor="signup-country"
@@ -511,11 +509,11 @@ export default function SignupView() {
                             </div>
 
                             {/* Ciudad y Estado */}
-                            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                            <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
                                 <div>
                                     <Label
                                         htmlFor="signup-hq-city"
-                                        className="text-xs font-semibold text-gray-dark dark:text-light-accent tracking-wide uppercase"
+                                        className="text-[11px] sm:text-xs font-semibold text-gray-dark dark:text-light-accent tracking-wide uppercase"
                                     >
                                         Ciudad <span className="text-error">*</span>
                                     </Label>
@@ -536,9 +534,9 @@ export default function SignupView() {
                                 <div>
                                     <Label
                                         htmlFor="signup-hq-state"
-                                        className="text-xs font-semibold text-gray-dark dark:text-light-accent tracking-wide uppercase"
+                                        className="text-[11px] sm:text-xs font-semibold text-gray-dark dark:text-light-accent tracking-wide uppercase"
                                     >
-                                        Estado / Provincia <span className="text-error">*</span>
+                                        Estado <span className="text-error">*</span>
                                     </Label>
                                     <Input
                                         type="text"
@@ -618,7 +616,7 @@ export default function SignupView() {
                 </form>
 
                 {/* Redirección a Iniciar Sesión */}
-                <div className="mt-6 pt-5 border-t border-gray/10 dark:border-white/10 text-center">
+                <div className="mt-4 pt-4 sm:mt-6 sm:pt-5 border-t border-gray/10 dark:border-white/10 text-center">
                     <p className="text-xs sm:text-sm text-gray dark:text-gray-light">
                         ¿Ya tienes una cuenta?{" "}
                         <Link

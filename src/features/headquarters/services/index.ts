@@ -11,139 +11,107 @@ import { catchErrorsMsg } from "@/lib/api/catchErrorsMsg";
 
 export const HeadquartersActionService = {
 
+    //✅usando api
     getAllHqByIdOrg: async (idOrg: string): Promise<Headquarters[]> => {
 
         try {
-            await mockDelay();
-
+            const response = await apiClient.get('/headquarters');
             if (!idOrg) throw new Error('El id de la organización es necesario');
-
-            const hqsFounded = mockHeadquarters.filter(hq => hq.idOrganization == idOrg);
-
-            if (!hqsFounded) throw new Error('No se encontro la sede con el id proporcionado')
-
-            return hqsFounded;
+            return response.data?.docs || [];
 
         } catch (error) {
-            console.error('getHqByIdOrg', error)
-            throw error;
+            catchErrorsMsg(error, 'No se pudieron obtener las sedes')
         }
     },
 
+    //✅usando api
     getHqsById: async (idHq: string): Promise<Headquarters> => {
         try {
             const response = await apiClient.get(`/headquarters/${idHq}`);
             return response.data;
-
-            // await mockDelay();
-
-            // if (!idHq) {
-            //     throw new Error('El id de la sede es necesario')
-            // }
-
-            // const sedeFounded = mockHeadquarters.find(hq => idHq == hq.id);
-
-            // if (!sedeFounded) throw new Error('No se encontro la sede con el id proporcionado')
-
-            // return sedeFounded;
-
         } catch (error) {
             catchErrorsMsg(error, 'No se pudo obtener la sede');
         }
     },
 
+    //✅usando api
     updateHeadquarter: async (hq: AddUpdateHeadquartersData) => {
         try {
-
-            await mockDelay();
-            hq.updatedAt = getDateInfo().iso;
-
 
             if (!hq || !hq.id) {
                 throw new Error('El id de la sede es necesario');
             }
 
-            const sedeFounded = mockHeadquarters.find(item => item.id == hq.id);
+            // no los recibe el back... updatedAt se actualiza solo al actualizar y la bd...
+            delete hq.createdAt;
+            delete hq.updatedAt;
+            const response = await apiClient.patch(`/headquarters/${hq.id}`, hq);
 
-            if (!sedeFounded) throw new Error('No se encontro la sede con el id proporcionado');
-
-            return { ...sedeFounded, ...hq };
 
         } catch (error) {
-            console.error('update hq', error);
-            throw error;
+            catchErrorsMsg(error, 'No se pudo actualizar la sede');
         }
     },
 
+    //✅usando api
     createHeadquarter: async (hq: AddUpdateHeadquartersData) => {
         try {
-
-            await mockDelay();
-
-            if (!hq) {
-                throw new Error('No se recibió la información de la sede');
-            }
-
-            const newHeadquarter: AddUpdateHeadquartersData = {
-                ...hq,
-                id: crypto.randomUUID(),
-                createdAt: getDateInfo().iso,
-                updatedAt: getDateInfo().iso,
-            };
-
-            return newHeadquarter;
-
+            const response = await apiClient.post('/headquarters', hq);
         } catch (error) {
-            console.error('create hq', error);
-            throw error;
+            catchErrorsMsg(error, 'No se pudo registrar la sede')
         }
     },
+
+    //✅usando api
     deleteHeadquarter: async function (idHq: string = '') {
         try {
+            if (!idHq) throw new Error('No se recibió id del personal o sede');
 
-            await mockDelay();
-            // if (!idHq) throw new Error('No se recibió id del personal o sede');
-
-
+            const response = await apiClient.delete(`/headquarters/${idHq}`);
 
             return mockHeadquarters;
         } catch (error) {
-            console.error('update staff ==>', error);
-            throw error;
+            catchErrorsMsg(error, 'No se pudo eliminar la sede');
         }
     },
 
+    //✅usando api
     getHeadquarterClosures: async function (idHeadquarter: string): Promise<HeadquarterClosure[]> {
-        await mockDelay(200);
-        return mockHeadquarterClosures
-            .filter((c) => c.idHeadquarter === idHeadquarter)
-            .sort((a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime());
+        try {
+            if (!idHeadquarter) throw new Error('El id de la sede es necesario');
+            const response = await apiClient.get(`/headquarters/${idHeadquarter}/closures`);
+            return response.data;
+        } catch (error) {
+            catchErrorsMsg(error, "No se pudo obtener los cierres especiales de la sede");
+        }
     },
 
+    //✅usando api
     createHeadquarterClosure: async function (
-        payload: CreateHeadquarterClosurePayload
+        data: CreateHeadquarterClosurePayload
     ): Promise<HeadquarterClosure> {
-        await mockDelay(300);
-        if (new Date(payload.endsAt) <= new Date(payload.startsAt)) {
-            throw new Error("La fecha de fin debe ser posterior a la de inicio");
+        try {
+            const { idHeadquarter, ...payload } = data;
+            const response = await apiClient.post<HeadquarterClosure>(
+                `/headquarters/${idHeadquarter}/closures`,
+                payload
+            );
+            return response.data;
+        } catch (error) {
+            catchErrorsMsg(error, "No se pudo registrar el cierre de la sede");
         }
-        const now = getDateInfo().iso;
-        const entry: HeadquarterClosure = {
-            ...payload,
-            id: crypto.randomUUID(),
-            createdAt: now,
-            updatedAt: now,
-        };
-        mockHeadquarterClosures.unshift(entry);
-        return entry;
     },
 
-    deleteHeadquarterClosure: async function (idClosure: string): Promise<void> {
-        await mockDelay(200);
-        const idx = mockHeadquarterClosures.findIndex((c) => c.id === idClosure);
-        if (idx !== -1) {
-            mockHeadquarterClosures.splice(idx, 1);
+    //✅usando api
+    deleteHeadquarterClosure: async function (idHq: string, idClosure: string): Promise<void> {
+        try {
+            if (!idClosure || !idHq) throw new Error('El id de la sede es necesario');
+            const response = await apiClient.delete(`/headquarters/${idHq}/closures/${idClosure}`);
+            return response.data;
+        } catch (error) {
+            catchErrorsMsg(error, "No se pudo obtener los cierres especiales de la sede");
         }
+
     },
 
 }

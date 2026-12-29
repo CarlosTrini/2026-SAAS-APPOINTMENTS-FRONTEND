@@ -208,6 +208,7 @@ const ServicesTable: React.FC = () => {
                         <EmptyDataFilters
                             message="No encontramos servicios"
                             searchTerm={searchTerm}
+                            description={searchTerm && searchTerm.trim() !== '' ? '' : 'Aún no se han registrado servicios'} // para que con filtros vacios mande un mensaje diferente a cuando no hay data en base
                             onReset={
                                 searchTerm
                                     ? () => {

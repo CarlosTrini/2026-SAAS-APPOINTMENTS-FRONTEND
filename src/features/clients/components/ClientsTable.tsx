@@ -214,6 +214,7 @@ const ClientsTable: React.FC = () => {
                     noDataPlaceholder={
                         <EmptyDataFilters
                             message="No encontramos clientes"
+                            description={searchTerm && searchTerm.trim() !== '' ? '' : 'Aún no se han registrado clientes'} // para que con filtros vacios mande un mensaje diferente a cuando no hay data en base
                             searchTerm={searchTerm}
                             onReset={
                                 searchTerm

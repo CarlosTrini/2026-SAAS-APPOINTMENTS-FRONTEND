@@ -191,6 +191,7 @@ const HeadquartersCards: React.FC = () => {
                 noDataPlaceholder={
                     <EmptyDataFilters
                         message="No encontramos sedes"
+                        description={searchTerm && searchTerm.trim() !== '' ? '' : 'Aún no se han registrado sedes'} // para que con filtros vacios mande un mensaje diferente a cuando no hay data en base
                         searchTerm={searchTerm}
                         onReset={searchTerm ? () => {
                             setSearchTerm('');
@@ -204,7 +205,8 @@ const HeadquartersCards: React.FC = () => {
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
                         {filteredHq.map((hq) => {
                             const isCurrent = currentHeadquarter?.id === hq.id;
-                            const isActive = (hq.status ?? "active") === "active";
+                            const status = hq.status;
+
 
                             return (
                                 <article
@@ -217,7 +219,7 @@ const HeadquartersCards: React.FC = () => {
                                     {/* 1. IMAGEN DE CABECERA */}
                                     <div className="relative h-50 w-full rounded-t-xl overflow-hidden bg-gray/10 shrink-0">
                                         <Image
-                                            src={hq.image || DEFAULT_HERO_IMAGE}
+                                            src={hq.imageUrl || DEFAULT_HERO_IMAGE}
                                             alt={hq.name}
                                             fill
                                             className="object-cover group-hover:scale-105 transition-transform duration-300"
@@ -235,13 +237,23 @@ const HeadquartersCards: React.FC = () => {
                                         <div className="mb-2 flex items-center justify-between gap-2 flex-wrap pointer-events-none">
                                             <div className="flex items-center gap-1.5 flex-wrap">
                                                 <Badge
-                                                    color={isActive ? "success" : "error"}
+                                                    color={
+                                                        status === 'active' ? "success"
+                                                            : status === 'inactive' ? "error"
+                                                                : status === 'maintenance' ? "warning"
+                                                                    : 'dark'
+                                                    }
                                                     size="md"
                                                     variant="solid"
                                                     dot={true}
-                                                    pulse={isActive}
+                                                    pulse={hq.status == 'active'}
                                                 >
-                                                    {isActive ? "Activa" : "Inactiva"}
+                                                    {
+                                                        status == 'active' ? "Activa"
+                                                            : status === 'inactive' ? "Inactiva"
+                                                                : status === 'maintenance' ? "Mantenimiento"
+                                                                    : "---"
+                                                    }
                                                 </Badge>
                                                 {hq.isMain && (
                                                     <Badge
@@ -373,7 +385,7 @@ const HeadquartersCards: React.FC = () => {
                                                                                     {
                                                                                         schedule.isActive
                                                                                             ? `${schedule.startTime} - ${schedule.endTime}`
-                                                                                            : <span className={`${isActive ? "text-error" : ""}`}>Cerrado</span>
+                                                                                            : <span className={`${status !== 'active' ? "text-error" : ""}`}>Cerrado</span>
                                                                                     }
                                                                                 </span>
                                                                             </div>
@@ -405,6 +417,7 @@ const HeadquartersCards: React.FC = () => {
                                                     deleteFunction={canDelete ? () => handleDeleteHq(hq.id) : undefined}
                                                     editTooltip="Editar sede"
                                                     deleteTooltip="Eliminar sede"
+                                                    deleteConfirmMessage={`¿Estás seguro de que quieres eliminar la sede "${hq.name}"?`}
                                                 />
                                             )}
                                         </div>

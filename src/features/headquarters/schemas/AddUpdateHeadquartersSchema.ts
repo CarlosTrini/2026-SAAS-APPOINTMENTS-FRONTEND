@@ -23,10 +23,9 @@ export const HeadquartersDayScheduleSchema = z.object({
 
 export const AddUpdateHeadquartersSchema = z.object({
     id: z.string().optional(),
-    // idOrganization viaja en el JWT en backend real (opcional en el form)
-    idOrganization: z.string().optional(),
+    // idOrganization viaja en el JWT en backend real 
+    //slug: z.string().optional(), // se genera en el back
     name: z.string().min(1, "El nombre de la sede es requerido"),
-    slug: z.string().optional(),
     isMain: z.boolean().optional(),
     timezone: z.string().min(1, "La zona horaria es requerida"),
     street: z.string().min(1, "La calle es requerida"),
@@ -40,7 +39,7 @@ export const AddUpdateHeadquartersSchema = z.object({
     email: z.email("Ingresa un correo válido").min(1, "El correo es requerido"),
     phone: z.string().min(10, "El teléfono debe tener al menos 10 dígitos"),
     whatsapp: z.string().optional(),
-    image: z.string().optional(),
+    imageUrl: z.string().optional(),
     status: z.enum(STATUS_HEADQUARTER, { message: "El estatus es requerido" }),
     schedules: z.array(HeadquartersDayScheduleSchema),
     createdAt: z.string().optional(),
@@ -51,9 +50,8 @@ export type AddUpdateHeadquartersData = z.infer<typeof AddUpdateHeadquartersSche
 
 export const AddUpdateHeadquartersDefault: AddUpdateHeadquartersData = {
     id: undefined,
-    idOrganization: undefined,
     name: "",
-    slug: "",
+    // slug: "",
     isMain: false,
     timezone: getTimezonesCatalog()[0].value,
     street: "",
@@ -67,7 +65,7 @@ export const AddUpdateHeadquartersDefault: AddUpdateHeadquartersData = {
     email: "",
     phone: "",
     whatsapp: "",
-    image: "",
+    imageUrl: "",
     status: "active",
     schedules: buildStaffSchedule(["saturday", "sunday"], "09:00", "18:00", "14:00", "15:00"),
     createdAt: undefined,

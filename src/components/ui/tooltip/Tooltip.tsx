@@ -11,6 +11,7 @@ interface Props {
     autoclose?: boolean;
     showCloseIcon?: boolean;
     position?: Position;
+    disabled?: boolean;
 }
 
 const GAP = 8;     // separación entre trigger y tooltip
@@ -37,7 +38,10 @@ function getCoords(pos: Position, t: DOMRect, tip: DOMRect) {
     return map[pos];
 }
 
-export default function Tooltip({ children, content, trigger = "hover", position = 'top', autoclose = false, showCloseIcon = true }: Props) {
+export default function Tooltip({ children, content, trigger = "hover", position = 'top', autoclose = false, showCloseIcon = true, disabled = false }: Props) {
+
+    // PARA CUANDO ESTA DESACTIVADO, NO FUNCIONA CON NINGUN TRIGGER, SOLO RETORNA EL CHILDREN
+    if (disabled) return children;
 
     const containerRef = useRef<HTMLDivElement>(null);
     const tooltipRef = useRef<HTMLDivElement>(null);
