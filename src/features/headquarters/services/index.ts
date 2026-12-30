@@ -1,11 +1,7 @@
 
 import type { HeadquarterClosure, Headquarters } from "@/types/headquarters";
 import type { CreateHeadquarterClosurePayload } from "@/types/apiTypes";
-
-// FAKE DATA
-import { mockDelay, mockHeadquarterClosures, mockHeadquarters } from "@/utils/fakeData";
 import { AddUpdateHeadquartersData } from "../schemas/AddUpdateHeadquartersSchema";
-import { getDateInfo } from "@/utils/dates";
 import { apiClient } from "@/lib/axios";
 import { catchErrorsMsg } from "@/lib/api/catchErrorsMsg";
 
@@ -63,13 +59,11 @@ export const HeadquartersActionService = {
     },
 
     //✅usando api
-    deleteHeadquarter: async function (idHq: string = '') {
+    deleteHeadquarter: async function (idHq: string = ''): Promise<void> {
         try {
             if (!idHq) throw new Error('No se recibió id del personal o sede');
 
-            const response = await apiClient.delete(`/headquarters/${idHq}`);
-
-            return mockHeadquarters;
+            await apiClient.delete(`/headquarters/${idHq}`);
         } catch (error) {
             catchErrorsMsg(error, 'No se pudo eliminar la sede');
         }

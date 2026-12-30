@@ -1,10 +1,6 @@
 'use client';
 
-import { useQuery } from "@tanstack/react-query";
-import { DashboardActionService } from "../services";
-import type { AppointmentEnriched } from "@/types/apiTypes";
-import { useHeadquarterStore } from "@/store/useHeadquarterStore";
-import { useUserStore } from "@/store/useUserStore";
+import type { AppointmentEnriched, DashboardOperationsData } from "@/types/apiTypes";
 import Fallback from "@/components/fallbackQuery/Fallback";
 import Skeleton from "@/components/skeleton/Skeleton";
 import TodayAgendaCard from "./TodayAgendaCard";
@@ -15,16 +11,22 @@ import AddOrEditAppointmentsModal from "@/features/appointments/components/AddOr
 import { useState } from "react";
 
 interface Props {
+    operations?: DashboardOperationsData;
+    isLoading: boolean;
+    isError: boolean;
+    refetch: () => void;
     refreshDashboardQueries: () => void;
     setFeedback: (v: Feedback) => void;
 }
 
-const DashboardOperations = ({ refreshDashboardQueries, setFeedback }: Props) => {
-
-    // STORE
-    const { currentHeadquarter } = useHeadquarterStore();
-    const { userInfo } = useUserStore();
-
+const DashboardOperations = ({
+    operations,
+    isLoading,
+    isError,
+    refetch,
+    refreshDashboardQueries,
+    setFeedback,
+}: Props) => {
     // STATES
     const [selectedAppointment, setSelectedAppointment] = useState<AppointmentEnriched | null>(null);
     const [isAppointmentModalOpen, setIsAppointmentModalOpen] = useState(false);
@@ -36,21 +38,6 @@ const DashboardOperations = ({ refreshDashboardQueries, setFeedback }: Props) =>
     };
 
     const onSelectAppointment = (appointment: AppointmentEnriched) => { setSelectedAppointment(appointment) }
-
-    const {
-        data: operations,
-        isLoading,
-        isError,
-        refetch,
-    } = useQuery({
-        queryKey: ["dashboard-operations", currentHeadquarter?.id, userInfo?.idOrganization],
-        queryFn: () =>
-            DashboardActionService.getDashboardOperations(
-                currentHeadquarter?.id,
-                userInfo?.idOrganization
-            ),
-        placeholderData: (previousData) => previousData,
-    });
 
     const LoaderOperations = () => (
         <div className="grid grid-cols-1 xl:grid-cols-5 gap-4" aria-hidden={true}>

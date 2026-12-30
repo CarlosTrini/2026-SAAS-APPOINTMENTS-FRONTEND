@@ -187,12 +187,32 @@ const ProfileContent = () => {
 
         return {
             ...fullStaffData,
+            id: fullStaffData.id || "",
+            idOrganization: fullStaffData.idOrganization || "",
+            idHeadquarters: fullStaffData.idHeadquarters || [],
+            permissions: fullStaffData.permissions || [],
+            jobPosition: fullStaffData.jobPosition ?? "",
+            name: fullStaffData.name ?? "",
+            lastName: fullStaffData.lastName ?? "",
+            email: fullStaffData.email ?? "",
+            phone: fullStaffData.phone ?? "",
+            street: fullStaffData.street ?? "",
+            city: fullStaffData.city ?? "",
+            state: fullStaffData.state ?? "",
+            zipCode: fullStaffData.zipCode ?? "",
             password: "",
             confirmPassword: "",
-            image: fullStaffData.image || "",
-            emergencyContactName: fullStaffData.emergencyContactName || "",
-            emergencyContactPhone: fullStaffData.emergencyContactPhone || "",
+            image: fullStaffData.image ?? "",
+            emergencyContactName: fullStaffData.emergencyContactName ?? "",
+            emergencyContactPhone: fullStaffData.emergencyContactPhone ?? "",
             countryCode: fullStaffData.countryCode || "MX",
+            schedules: (fullStaffData.schedules || []).map((s) => ({
+                ...s,
+                breakStartTime: s.breakStartTime ?? undefined,
+                breakEndTime: s.breakEndTime ?? undefined,
+            })),
+            createdAt: fullStaffData.createdAt || "",
+            updatedAt: fullStaffData.updatedAt || "",
         };
     };
 

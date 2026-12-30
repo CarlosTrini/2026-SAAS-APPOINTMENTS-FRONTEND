@@ -1,210 +1,209 @@
-// import { apiClient } from "@/lib/axios";
-import type { EffectiveStaffStatus, Staff, StaffTimeOff } from "@/types/systemTypes";
+import { apiClient } from "@/lib/axios";
+import { catchErrorsMsg } from "@/lib/api/catchErrorsMsg";
+import type { Staff, StaffTimeOff } from "@/types/systemTypes";
 import type { StaffMetrics } from "../types/index";
 import type { AddUpdateStaffData } from "../schemas/AddUpdateStaffSchema";
-
-import { mockDelay, mockStaff, mockStaffTimeOff } from "@/utils/fakeData";
-import { makePagination } from "@/lib/api/paginationApi";
 import type { CreateStaffTimeOffPayload, ResponseDataPaginated } from "@/types/apiTypes";
-import { getDateInfo } from "@/utils/dates";
 
-// Resuelve effectiveStatus cruzando staff.status con ausencias vigentes en staff_time_off (v_staff_current_status)
-const resolveStaffWithStatus = (staff: Staff): Staff => {
-    const now = Date.now();
-    const activeTimeOff =
-        mockStaffTimeOff.find((t) => {
-            if (t.idStaff !== staff.id) return false;
-            const start = new Date(t.startsAt).getTime();
-            const end = new Date(t.endsAt).getTime();
-            return now >= start && now < end;
-        }) || null;
+// Normaliza StaffResponseDto del backend (imageUrl -> image) para compatibilidad con la UI actual
+const normalizeStaffResponse = (
+    raw: Staff & { imageUrl?: string | null }
+): Staff => ({
+    ...raw,
+    image: raw.image ?? raw.imageUrl ?? undefined,
+});
 
-    const effectiveStatus: EffectiveStaffStatus =
-        staff.status === "active" && activeTimeOff ? activeTimeOff.type : staff.status;
-
-    return {
-        ...staff,
-        effectiveStatus,
-        currentTimeOff: activeTimeOff,
+// Construye body estrictamente permitido por CreateStaffDto / UpdateStaffDto (forbidNonWhitelisted)
+const buildStaffDtoBody = (data: AddUpdateStaffData): Record<string, unknown> => {
+    const body: Record<string, unknown> = {
+        name: data.name.trim(),
+        lastName: data.lastName.trim(),
+        email: data.email.trim(),
+        phone: data.phone.trim(),
+        role: data.role,
+        status: data.status,
+        jobPosition: data.jobPosition.trim(),
+        imageUrl: data.image?.trim() ?? "",
+        emergencyContactName: data.emergencyContactName?.trim() ?? "",
+        emergencyContactPhone: data.emergencyContactPhone?.trim() ?? "",
+        street: data.street.trim(),
+        city: data.city.trim(),
+        state: data.state.trim(),
+        zipCode: data.zipCode.trim(),
+        countryCode: data.countryCode,
+        idHeadquarters: data.idHeadquarters,
+        permissions: data.permissions,
+        schedules: data.schedules.map((s) => ({
+            dayOfWeek: s.dayOfWeek,
+            isActive: s.isActive,
+            startTime: s.startTime,
+            endTime: s.endTime,
+            ...(s.breakStartTime ? { breakStartTime: s.breakStartTime } : {}),
+            ...(s.breakEndTime ? { breakEndTime: s.breakEndTime } : {}),
+        })),
     };
+
+    if (data.password?.trim()) {
+        body.password = data.password.trim();
+    }
+
+    return body;
 };
 
 export const StaffActionService = {
     getAllStaff: async function (
         page: number = 1,
         limit: number = 10,
-        idHq: string
+        idHq?: string
     ): Promise<ResponseDataPaginated<Staff>> {
-        await mockDelay();
         try {
-            const staffFiltered = mockStaff
-                .filter((staff) => (idHq ? staff.idHeadquarters.includes(idHq) : true))
-                .map(resolveStaffWithStatus);
-
-            return makePagination<Staff>({
-                items: staffFiltered,
-                page,
-                limit,
+            const response = await apiClient.get<
+                ResponseDataPaginated<Staff & { imageUrl?: string | null }>
+            >("/staff", {
+                params: {
+                    page,
+                    limit,
+                    ...(idHq ? { idHeadquarter: idHq } : {}),
+                },
             });
+
+            return {
+                ...response.data,
+                docs: (response.data.docs || []).map(normalizeStaffResponse),
+            };
         } catch (error) {
-            console.error("getAllStaff =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo obtener el listado de personal");
         }
     },
 
     getStaffById: async function (id: string): Promise<Staff> {
         try {
-            await mockDelay();
-
-            const staffFounded = mockStaff.find((s) => s.id === id);
-            if (!staffFounded) throw new Error("No se ha encontrado a este usuario");
-
-            return resolveStaffWithStatus(staffFounded);
+            if (!id) throw new Error("El id del personal es necesario");
+            const response = await apiClient.get<Staff & { imageUrl?: string | null }>(
+                `/staff/${id}`
+            );
+            return normalizeStaffResponse(response.data);
         } catch (error) {
-            console.error("getStaffById =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo obtener la información del colaborador");
         }
     },
 
-    getStaffMetrics: async function (idHq: string): Promise<StaffMetrics> {
+    getStaffMetrics: async function (_idHq?: string): Promise<StaffMetrics> {
         try {
-            const staffFiltered = mockStaff
-                .filter((staff) => (idHq ? staff.idHeadquarters.includes(idHq) : true))
-                .map(resolveStaffWithStatus);
+            const response = await apiClient.get<
+                StaffMetrics & {
+                    active?: number;
+                    inactive?: number;
+                    onLeave?: number;
+                }
+            >("/staff/metrics");
 
-            const totalStaff = staffFiltered.length;
-            const activeStaff = staffFiltered.filter(
-                (p) => (p.effectiveStatus || p.status) === "active"
-            ).length;
+            const data = response.data;
+            // Si el backend ya devuelve el shape anidado de StaffMetrics, retornarlo directo
+            if (data.status && data.staffActive) {
+                return data;
+            }
 
+            // Adaptador si el backend devuelve métricas planas { total, active, inactive, onLeave }
+            const total = data.total ?? 0;
+            const active = data.active ?? 0;
             return {
-                total: totalStaff,
+                total,
                 status: {
-                    active: activeStaff,
-                    inactive: staffFiltered.filter(
-                        (p) =>
-                            p.status === "inactive" ||
-                            p.status === "suspended" ||
-                            p.status === "terminated"
-                    ).length,
-                    leave: staffFiltered.filter(
-                        (p) =>
-                            p.effectiveStatus === "vacation" || p.effectiveStatus === "leave"
-                    ).length,
-                    dayOff: staffFiltered.filter(
-                        (p) =>
-                            p.effectiveStatus === "sick" ||
-                            p.effectiveStatus === "day_off" ||
-                            p.effectiveStatus === "training"
-                    ).length,
+                    active,
+                    inactive: data.inactive ?? 0,
+                    leave: data.onLeave ?? 0,
+                    dayOff: 0,
                 },
                 staffActive: {
-                    percentaje: totalStaff > 0 ? Math.round((activeStaff / totalStaff) * 100) : 0,
+                    percentaje: total > 0 ? Math.round((active / total) * 100) : 0,
                 },
             };
         } catch (error) {
-            console.error("getStaffMetrics =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudieron obtener las métricas de personal");
         }
     },
 
     getStaffTimeOff: async function (idStaff: string): Promise<StaffTimeOff[]> {
-        await mockDelay(200);
-        return mockStaffTimeOff
-            .filter((t) => t.idStaff === idStaff)
-            .sort((a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime());
+        try {
+            if (!idStaff) throw new Error("El id del colaborador es necesario");
+            const response = await apiClient.get<StaffTimeOff[]>(
+                `/staff/${idStaff}/time-off`
+            );
+            return response.data;
+        } catch (error) {
+            catchErrorsMsg(error, "No se pudieron obtener las ausencias del colaborador");
+        }
     },
 
     createStaffTimeOff: async function (
         payload: CreateStaffTimeOffPayload
     ): Promise<StaffTimeOff> {
-        await mockDelay(300);
-        if (new Date(payload.endsAt) <= new Date(payload.startsAt)) {
-            throw new Error("La fecha de fin debe ser posterior a la de inicio");
-        }
-        const now = getDateInfo().iso;
-        const entry: StaffTimeOff = {
-            ...payload,
-            id: crypto.randomUUID(),
-            createdAt: now,
-            updatedAt: now,
-        };
-        mockStaffTimeOff.unshift(entry);
-        return entry;
-    },
-
-    deleteStaffTimeOff: async function (idTimeOff: string): Promise<void> {
-        await mockDelay(250);
-        const idx = mockStaffTimeOff.findIndex((t) => t.id === idTimeOff);
-        if (idx !== -1) {
-            mockStaffTimeOff.splice(idx, 1);
-        }
-    },
-
-    updateStaff: async function (staffUpdated: AddUpdateStaffData) {
         try {
-            const now = getDateInfo().iso;
-            await mockDelay();
-            if (!staffUpdated || !staffUpdated.id) {
-                throw new Error("No se recibió data del personal");
-            }
-
-            // En edición nunca se sobreescribe contraseña desde este endpoint
-            const { password: _ignorePwd, ...safeData } = staffUpdated;
-
-            const idx = mockStaff.findIndex((s) => s.id === staffUpdated.id);
-            if (idx !== -1) {
-                mockStaff[idx] = {
-                    ...mockStaff[idx],
-                    ...safeData,
-                    id: mockStaff[idx].id,
-                    idOrganization: mockStaff[idx].idOrganization,
-                    createdAt: mockStaff[idx].createdAt,
-                    updatedAt: now,
-                };
-            }
-            return mockStaff;
+            if (!payload.idStaff) throw new Error("El id del colaborador es necesario");
+            const response = await apiClient.post<StaffTimeOff>(
+                `/staff/${payload.idStaff}/time-off`,
+                {
+                    type: payload.type,
+                    startsAt: payload.startsAt,
+                    endsAt: payload.endsAt,
+                    reason: payload.reason?.trim() || undefined,
+                }
+            );
+            return response.data;
         } catch (error) {
-            console.error("updateStaff ==>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo registrar la ausencia");
         }
     },
 
-    deleteStaff: async function (idStaff: string = "", idHq: string = "") {
+    deleteStaffTimeOff: async function (
+        idStaff: string,
+        idTimeOff: string
+    ): Promise<void> {
         try {
-            await mockDelay();
-            if (!idStaff || !idHq) throw new Error("No se recibió id del personal o sede");
-            const idx = mockStaff.findIndex((s) => s.id === idStaff);
-            if (idx !== -1) {
-                mockStaff.splice(idx, 1);
+            if (!idStaff || !idTimeOff) {
+                throw new Error("El id del colaborador y de la ausencia son necesarios");
             }
-            return mockStaff;
+            await apiClient.delete(`/staff/${idStaff}/time-off/${idTimeOff}`);
         } catch (error) {
-            console.error("deleteStaff ==>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo eliminar la ausencia");
         }
     },
 
-    createStaff: async function (staffData: AddUpdateStaffData) {
+    createStaff: async function (staffData: AddUpdateStaffData): Promise<Staff> {
         try {
-            await mockDelay();
             if (!staffData) throw new Error("No se recibió data del personal");
-
-            const now = getDateInfo().iso;
-            const { password: _pwd, ...rest } = staffData;
-            const newStaff: Staff = {
-                ...rest,
-                id: crypto.randomUUID(),
-                idOrganization: staffData.idOrganization || "",
-                createdAt: now,
-                updatedAt: now,
-            };
-
-            mockStaff.unshift(newStaff);
-            return newStaff;
+            const response = await apiClient.post<Staff & { imageUrl?: string | null }>(
+                "/staff",
+                buildStaffDtoBody(staffData)
+            );
+            return normalizeStaffResponse(response.data);
         } catch (error) {
-            console.error("createStaff ==>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo registrar al colaborador");
+        }
+    },
+
+    updateStaff: async function (staffUpdated: AddUpdateStaffData): Promise<Staff> {
+        try {
+            if (!staffUpdated || !staffUpdated.id) {
+                throw new Error("No se recibió el id o data del personal");
+            }
+            const response = await apiClient.patch<Staff & { imageUrl?: string | null }>(
+                `/staff/${staffUpdated.id}`,
+                buildStaffDtoBody(staffUpdated)
+            );
+            return normalizeStaffResponse(response.data);
+        } catch (error) {
+            catchErrorsMsg(error, "No se pudo actualizar al colaborador");
+        }
+    },
+
+    deleteStaff: async function (idStaff: string = "", _idHq?: string): Promise<void> {
+        try {
+            if (!idStaff) throw new Error("No se recibió el id del colaborador");
+            await apiClient.delete(`/staff/${idStaff}`);
+        } catch (error) {
+            catchErrorsMsg(error, "No se pudo eliminar al colaborador");
         }
     },
 };

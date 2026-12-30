@@ -11,6 +11,7 @@ import { Menu, X, LayoutDashboard } from "lucide-react";
 import { useHeadquarterStore } from "@/store/useHeadquarterStore";
 import Badge from "@/components/ui/badge/Badge";
 import Image from "next/image";
+import { userInfo } from "os";
 
 const AppHeader: React.FC = () => {
   // HOOKS

@@ -2,7 +2,6 @@ import { CheckCheck, Copy, User } from "lucide-react";
 import Tooltip from "../ui/tooltip/Tooltip";
 import Alert from "../ui/alert/Alert";
 import { useState } from "react";
-import { mockDelay } from "@/utils/fakeData";
 
 interface Props {
     email?: string;
@@ -25,8 +24,7 @@ const CopyInfoContact = ({ email, phone, emergencyPhone, whatsapp, name }: Props
             return false;
         }
         finally {
-            await mockDelay(1000);
-            setCopySuccess(false)
+            setTimeout(() => setCopySuccess(false), 1000);
         }
     }
 

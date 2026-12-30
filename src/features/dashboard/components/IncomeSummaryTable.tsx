@@ -1,10 +1,8 @@
 'use client';
 
 import { TrendingUp } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { DashboardActionService } from "../services";
+import type { IncomeSummaryRow } from "@/types/apiTypes";
 import { useHeadquarterStore } from "@/store/useHeadquarterStore";
-import { useUserStore } from "@/store/useUserStore";
 import { formatCurrency } from "@/utils/utils";
 import Fallback from "@/components/fallbackQuery/Fallback";
 import Skeleton from "@/components/skeleton/Skeleton";
@@ -16,28 +14,15 @@ import {
     TableRow,
 } from "@/components/ui/table";
 
-const IncomeSummaryTable = () => {
-    const { currentHeadquarter } = useHeadquarterStore();
-    const { userInfo } = useUserStore();
+interface Props {
+    rows: IncomeSummaryRow[];
+    isLoading: boolean;
+    isError: boolean;
+    refetch: () => void;
+}
 
-    const {
-        data: rows = [],
-        isLoading,
-        isError,
-        refetch,
-    } = useQuery({
-        queryKey: [
-            "dashboard-income-summary",
-            currentHeadquarter?.id,
-            userInfo?.idOrganization,
-        ],
-        queryFn: () =>
-            DashboardActionService.getIncomeSummary(
-                currentHeadquarter?.id,
-                userInfo?.idOrganization
-            ),
-        placeholderData: (previousData) => previousData,
-    });
+const IncomeSummaryTable = ({ rows, isLoading, isError, refetch }: Props) => {
+    const { currentHeadquarter } = useHeadquarterStore();
 
     const LoaderTable = () => (
         <Skeleton type="container" className="p-5 space-y-3" aria-hidden={true}>

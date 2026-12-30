@@ -10,6 +10,7 @@ import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
 import Select from "@/components/form/select/Select";
 import Button from "@/components/ui/button/Button";
+import Tooltip from "@/components/ui/tooltip/Tooltip";
 import Badge from "@/components/ui/badge/Badge";
 import { ROUTES_LINKS } from "@/utils/constants";
 import {
@@ -58,11 +59,11 @@ import MultiSelect from "@/components/form/select/MultiSelect";
 import Radio from "@/components/form/input/Radio";
 import Alert from "@/components/ui/alert/Alert";
 import { useRouter } from "next/navigation";
-import { mockDelay } from "@/utils/fakeData";
 import ScheduleEditor from "@/components/shared/ScheduleEditor";
 import Image from "next/image";
 import ErrorMsgInput from "@/components/form/ErrorMsgInput";
 import AvatarSystem from "@/components/shared/AvatarSystem";
+import { generateRandomPassword } from "@/utils/utils";
 
 interface Props {
     idStaff: string | undefined; // id del personal... se manda desde app/admin/staff/[id]/page.tsx
@@ -148,8 +149,7 @@ const AddOrEditStaff = ({ idStaff, isNewStaff = false }: Props) => {
     const { mutate: handleAddStaff, isPending: isPendingAdd, isSuccess: isSuccessAdd, isError: isErrorAdd, error: errorAdd } = useMutation({
         mutationKey: ['staff-add-view'],
         mutationFn: (data: AddUpdateStaffData) => StaffActionService.createStaff(data),
-        onSuccess: async () => {
-            await mockDelay(2000);
+        onSuccess: () => {
             navigate.push(ROUTES_LINKS.staff_route);
         },
         onError: (error: any) => {
@@ -201,7 +201,8 @@ const AddOrEditStaff = ({ idStaff, isNewStaff = false }: Props) => {
 
     const { mutate: removeTimeOff } = useMutation({
         mutationKey: ["delete-staff-time-off"],
-        mutationFn: (idTimeOff: string) => StaffActionService.deleteStaffTimeOff(idTimeOff),
+        mutationFn: (idTimeOff: string) =>
+            StaffActionService.deleteStaffTimeOff(idStaff || "", idTimeOff),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["staff-time-off", idStaff] });
             queryClient.invalidateQueries({ queryKey: ["staff-table"] });
@@ -210,7 +211,7 @@ const AddOrEditStaff = ({ idStaff, isNewStaff = false }: Props) => {
     });
 
     // HOOK -FORM - ZOD
-    const { handleSubmit, register, formState: { errors }, getValues, setValue, watch } = useForm<AddUpdateStaffData>({
+    const { handleSubmit, register, formState: { errors, isDirty }, getValues, setValue, watch } = useForm<AddUpdateStaffData>({
         resolver: zodResolver(AddUpdateStaffSchema),
         defaultValues: {
             ...AddUpdateStaffDefault,
@@ -218,6 +219,8 @@ const AddOrEditStaff = ({ idStaff, isNewStaff = false }: Props) => {
         },
         values: staffInfo
     });
+
+    const hasChanges = isDirty;
 
     const selectedPermissions = watch('permissions') || [];
     const selectedSchedules = watch('schedules') || [];
@@ -425,36 +428,62 @@ const AddOrEditStaff = ({ idStaff, isNewStaff = false }: Props) => {
                                     {errors?.jobPosition && errors?.jobPosition?.message && <ErrorMsgInput message={errors.jobPosition.message} />}
                                 </div>
                                 {isCreationMode && (
-                                    <div className="relative">
-                                        <Label htmlFor="staff-password">
-                                            <span className="flex items-center gap-1.5">
-                                                <KeyRound className="size-3.5 text-gray" />
-                                                Contraseña inicial (opcional)
-                                            </span>
-                                        </Label>
-                                        <Input
-                                            id="staff-password"
-                                            type={showPassword ? "text" : "password"}
-                                            placeholder="•••••••• (opcional si no accede al panel)"
-                                            {...register("password")}
-                                            defaultValue={getValues('password')}
-                                            error={!!errors.password}
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowPassword(!showPassword)}
-                                            className="absolute right-3.5 top-1/2 -translate-y-1/10 p-1 text-gray/60 hover:text-gray-dark dark:text-gray-light/60 dark:hover:text-light transition-colors cursor-pointer"
-                                            tabIndex={-1}
-                                            aria-label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
-                                        >
-                                            {showPassword ? (
-                                                <EyeIcon className="size-4.5 text-brand" />
-                                            ) : (
-                                                <EyeClosedIcon className="size-4.5 text-gray/60 dark:text-gray-light/60" />
-                                            )}
-                                        </button>
-                                        {errors?.password && errors?.password?.message && <ErrorMsgInput message={errors.password.message} />}
-                                    </div>
+                                    <>
+                                        <div>
+                                            <div className="relative">
+                                                <Label htmlFor="staff-password">
+                                                    <span className="flex items-center gap-1.5">
+                                                        <KeyRound className="size-3.5 text-gray" />
+                                                        Contraseña inicial (Temporal)
+                                                    </span>
+                                                </Label>
+
+                                                <Input
+                                                    id="staff-password"
+                                                    type={showPassword ? "text" : "password"}
+                                                    placeholder="****** miFirtsPassword123!"
+                                                    {...register("password")}
+                                                    defaultValue={getValues('password')}
+                                                    error={!!errors.password}
+                                                />
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowPassword(!showPassword)}
+                                                    className="absolute right-3.5 top-1/2 -translate-y-1/10 p-1 text-gray/60 hover:text-gray-dark dark:text-gray-light/60 dark:hover:text-light transition-colors cursor-pointer"
+                                                    tabIndex={-1}
+                                                    aria-label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
+                                                >
+                                                    {showPassword ? (
+                                                        <EyeIcon className="size-4.5 text-brand" />
+                                                    ) : (
+                                                        <EyeClosedIcon className="size-4.5 text-gray/60 dark:text-gray-light/60" />
+                                                    )}
+                                                </button>
+
+
+                                                {errors?.password && errors?.password?.message && <ErrorMsgInput message={errors.password.message} />}
+                                            </div>
+                                            <div className="mt-2 ">
+                                                <Button type="button" typeButton="info" size="xs" variant="solid"
+                                                    onClick={() => {
+                                                        const passTemp = generateRandomPassword(12);
+                                                        setValue("password", passTemp, {
+                                                            shouldValidate: true,
+                                                            shouldDirty: true,
+                                                        });
+                                                        setShowPassword(true);
+                                                    }}
+                                                >
+                                                    Generar contraseña random
+                                                </Button>
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-col">
+                                            <span className="italic text-[11px] system-text-theme-muted">Esta contraseña solo será para el primer acceso del empleado (debes proporcionarsela)</span>
+                                            <span className="italic text-[11px] system-text-theme-muted">una vez dentro, el sistema le pedirá cambiarla</span>
+                                        </div>
+                                    </>
                                 )}
                             </div>
 
@@ -944,21 +973,27 @@ const AddOrEditStaff = ({ idStaff, isNewStaff = false }: Props) => {
                                 typeButton="secondary"
                                 size="sm"
                             >
-                                Cancelar
+                                {!hasChanges ? "Regresar" : "Cancelar"}
                             </Button>
                         </Link>
-                        <Button
-                            disabled={isPendingUpdate || isPendingAdd}
-                            type="submit"
-                            variant="solid"
-                            typeButton="primary"
-                            size="sm"
-                            startIcon={
-                                (isPendingUpdate || isPendingAdd) ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />
-                            }
+                        <Tooltip
+                            content={!hasChanges ? "No hay cambios para guardar" : ""}
+                            trigger="hover"
+                            disabled={hasChanges}
                         >
-                            {isCreationMode ? "Registrar Personal" : "Guardar Cambios"}
-                        </Button>
+                            <Button
+                                disabled={isPendingUpdate || isPendingAdd || !hasChanges}
+                                type="submit"
+                                variant="solid"
+                                typeButton="primary"
+                                size="sm"
+                                startIcon={
+                                    (isPendingUpdate || isPendingAdd) ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />
+                                }
+                            >
+                                {isCreationMode ? "Registrar Personal" : "Guardar Cambios"}
+                            </Button>
+                        </Tooltip>
                     </div>
                 </form>
             </Fallback >

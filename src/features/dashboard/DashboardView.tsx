@@ -3,12 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import LayoutMainDashboard from "@/layout/LayoutMainDashboard";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
 import { useUserStore } from "@/store/useUserStore";
+import { useHeadquarterStore } from "@/store/useHeadquarterStore";
 import { ROUTES_LINKS } from "@/utils/constants";
+import { DashboardActionService } from "./services";
 import DashboardHeader from "./components/DashboardHeader";
 import DashboardPeriodFilter, { resolvePresetRange } from "./components/DashboardPeriodFilter";
 import DashboardKpis from "./components/DashboardKpis";
@@ -23,6 +25,7 @@ import { PERIOD_DASHBOARD_CATALOG } from "@/utils/systemCatalogs";
 const DashboardView = () => {
     const queryClient = useQueryClient();
     const { hasPermission } = useUserStore();
+    const { currentHeadquarter } = useHeadquarterStore();
     const canReadDashboard = hasPermission("dashboard:read");
     const canReadAppointments = hasPermission("appointments:read");
 
@@ -34,13 +37,33 @@ const DashboardView = () => {
 
     const [feedback, setFeedback] = useState<Feedback>(null);
 
-    // Invalida las queries del dashboard cuando se crea, edita o actualiza una cita/cliente
+    // QUERY ÚNICA CONSOLIDADA (GET /api/v1/dashboard/summary)
+    const {
+        data: summary,
+        isLoading,
+        isError,
+        refetch,
+    } = useQuery({
+        queryKey: [
+            "dashboard-summary",
+            currentHeadquarter?.id,
+            periodPreset,
+            periodPreset === "custom" ? dateRange.startDate : null,
+            periodPreset === "custom" ? dateRange.endDate : null,
+        ],
+        queryFn: () =>
+            DashboardActionService.getDashboardSummary({
+                idHeadquarter: currentHeadquarter?.id,
+                preset: periodPreset,
+                range: dateRange,
+            }),
+        enabled: canReadDashboard,
+        placeholderData: (previousData) => previousData,
+    });
+
+    // Invalida el resumen del dashboard cuando se crea, edita o actualiza una cita/cliente
     const refreshDashboardQueries = () => {
-        queryClient.invalidateQueries({ queryKey: ["dashboard-kpis"] });
-        queryClient.invalidateQueries({ queryKey: ["dashboard-income-summary"] });
-        queryClient.invalidateQueries({ queryKey: ["dashboard-operations"] });
-        queryClient.invalidateQueries({ queryKey: ["dashboard-charts"] });
-        queryClient.invalidateQueries({ queryKey: ["dashboard-headquarters-summary"] });
+        queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
     };
 
     const currentPeriodLabel =
@@ -84,18 +107,43 @@ const DashboardView = () => {
                         onRangeChange={setDateRange}
                     />
 
-                    <DashboardKpis range={dateRange} periodLabel={currentPeriodLabel} />
+                    <DashboardKpis
+                        kpis={summary?.kpis}
+                        isLoading={isLoading}
+                        isError={isError}
+                        refetch={refetch}
+                        periodLabel={currentPeriodLabel}
+                    />
 
-                    <IncomeSummaryTable />
+                    <IncomeSummaryTable
+                        rows={summary?.incomeSummary ?? []}
+                        isLoading={isLoading}
+                        isError={isError}
+                        refetch={refetch}
+                    />
 
                     <DashboardOperations
+                        operations={summary?.operations}
+                        isLoading={isLoading}
+                        isError={isError}
+                        refetch={refetch}
                         refreshDashboardQueries={refreshDashboardQueries}
                         setFeedback={setFeedback}
                     />
 
-                    <DashboardCharts range={dateRange} />
+                    <DashboardCharts
+                        charts={summary?.charts}
+                        isLoading={isLoading}
+                        isError={isError}
+                        refetch={refetch}
+                    />
 
-                    <MultiHeadquartersSummary />
+                    <MultiHeadquartersSummary
+                        summary={summary?.headquartersSummary ?? []}
+                        isLoading={isLoading}
+                        isError={isError}
+                        refetch={refetch}
+                    />
                 </div>
                 )}
             </LayoutMainDashboard>

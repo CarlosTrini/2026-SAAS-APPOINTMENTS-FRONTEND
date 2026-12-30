@@ -31,6 +31,7 @@ export const translatePermissionsCatalog = (permission: SystemPermission): strin
         staff: "Personal",
         headquarters: "Sedes",
         services: "Servicios",
+        organization: "Organización",
     };
 
     const translateAction = {

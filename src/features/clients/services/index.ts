@@ -1,15 +1,7 @@
-// import { apiClient } from "@/lib/axios";
-import type { Client, ClientHistory } from "@/types/systemTypes";
-import {
-    mockClients,
-    mockClientHistory,
-    mockDelay,
-    mockHeadquarters,
-    mockAppointments,
-    mockServices,
-    mockStaff,
-} from "@/utils/fakeData";
+import { apiClient } from "@/lib/axios";
+import { catchErrorsMsg } from "@/lib/api/catchErrorsMsg";
 import { makePagination } from "@/lib/api/paginationApi";
+import type { Client } from "@/types/systemTypes";
 import type {
     AppointmentDetailEnriched,
     ClientHistoryEnriched,
@@ -18,107 +10,71 @@ import type {
     ClientPayload,
     ResponseDataPaginated,
 } from "@/types/apiTypes";
-import { getDateInfo } from "@/utils/dates";
 
-// Deriva estadísticas de solo lectura desde mockAppointments (espejo de vista v_client_stats)
-const enrichClientWithStats = (client: Client): Client => {
-    const clientApts = mockAppointments.filter((a) => a.idClient === client.id);
-    const completed = clientApts.filter((a) => a.status === "completed");
-    const noShowCount = clientApts.filter((a) => a.status === "no_show").length;
-    const lastVisitAt = completed
-        .map((a) => a.startAt)
-        .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0];
-    const now = Date.now();
-    const nextAppointmentAt = clientApts
-        .filter(
-            (a) =>
-                (a.status === "pending" || a.status === "confirmed") &&
-                new Date(a.startAt).getTime() > now
-        )
-        .map((a) => a.startAt)
-        .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())[0];
-
-    return {
-        ...client,
-        noShowCount,
-        completedCount: completed.length,
-        lastVisitAt: lastVisitAt || client.lastVisitAt,
-        nextAppointmentAt,
-    };
+type RawClientHistory = ClientHistoryEnriched & {
+    attachments?: Array<{ fileUrl: string }>;
 };
 
-const resolveStaffName = (idStaff: string) => {
-    const staff = mockStaff.find((s) => s.id === idStaff);
-    return staff ? `${staff.name} ${staff.lastName}` : "Especialista no asignado";
-};
+// Normaliza attachments[] del backend -> images[] para compatibilidad con ClientProfile
+const normalizeHistoryItem = (item: RawClientHistory): ClientHistoryEnriched => ({
+    ...item,
+    images:
+        item.images ??
+        (item.attachments ? item.attachments.map((att) => att.fileUrl) : []),
+});
 
-const resolveServiceName = (idService?: string) => {
-    if (!idService) return undefined;
-    return mockServices.find((s) => s.id === idService)?.name;
-};
-
-const resolveHeadquarterName = (idHeadquarter: string) => {
-    return mockHeadquarters.find((h) => h.id === idHeadquarter)?.name || "Sede no especificada";
-};
+// Construye body estrictamente permitido por CreateClientDto / UpdateClientDto (forbidNonWhitelisted)
+const buildClientDtoBody = (data: ClientPayload): Record<string, unknown> => ({
+    name: data.name.trim(),
+    lastName: data.lastName.trim(),
+    phone: data.phone.trim(),
+    email: data.email?.trim() ?? "",
+    whatsapp: data.whatsapp?.trim() ?? "",
+    birthDate: data.birthDate?.trim() ?? "",
+    notes: data.notes?.trim() ?? "",
+    status: data.status || "active",
+    ...(data.preferredHeadquarterId ? { idHeadquarter: data.preferredHeadquarterId } : {}),
+    tags: data.tags || [],
+});
 
 export const ClientsActionService = {
     getAllClients: async function (
         page: number = 1,
         limit: number = 10,
-        idOrg?: string
+        _idOrg?: string
     ): Promise<ResponseDataPaginated<Client>> {
-        await mockDelay();
         try {
-            // Los clientes pertenecen a la organización (compartidos entre sedes)
-            const clientsFiltered = mockClients
-                .filter((client) => {
-                    const matchesOrg = idOrg ? client.idOrganization === idOrg : true;
-                    return matchesOrg;
-                })
-                .map(enrichClientWithStats);
-
-            return makePagination<Client>({
-                items: clientsFiltered,
-                page,
-                limit,
+            const response = await apiClient.get<ResponseDataPaginated<Client>>("/clients", {
+                params: { page, limit },
             });
+            return response.data;
         } catch (error) {
-            console.error("getAllClients =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo obtener el listado de clientes");
         }
     },
 
     getClientById: async function (id: string): Promise<Client> {
         try {
-            await mockDelay();
-
             if (!id) throw new Error("El id del cliente es necesario");
-
-            const clientFound = mockClients.find((c) => c.id === id);
-
-            if (!clientFound) throw new Error("No se ha encontrado este cliente");
-
-            return enrichClientWithStats(clientFound);
+            const response = await apiClient.get<Client>(`/clients/${id}`);
+            return response.data;
         } catch (error) {
-            console.error("getClientById =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo obtener el perfil del cliente");
         }
     },
 
-    getClientMetrics: async function (idOrg?: string): Promise<ClientMetrics> {
+    // Nota: el backend aún no expone GET /clients/metrics; se derivan desde GET /clients
+    getClientMetrics: async function (_idOrg?: string): Promise<ClientMetrics> {
         try {
-            await mockDelay();
-
-            const clientsFiltered = (idOrg
-                ? mockClients.filter((c) => c.idOrganization === idOrg)
-                : mockClients
-            ).map(enrichClientWithStats);
-
-            const total = clientsFiltered.length;
-            const active = clientsFiltered.filter((c) => c.status === "active").length;
-            const inactive = clientsFiltered.filter((c) => c.status === "inactive").length;
-            const blocked = clientsFiltered.filter((c) => c.status === "blocked").length;
-            const withNoShows = clientsFiltered.filter((c) => (c.noShowCount || 0) > 0).length;
+            const response = await apiClient.get<ResponseDataPaginated<Client>>("/clients", {
+                params: { page: 1, limit: 100 },
+            });
+            const docs = response.data.docs || [];
+            const total = response.data.totalDocs ?? docs.length;
+            const active = docs.filter((c) => c.status === "active").length;
+            const inactive = docs.filter((c) => c.status === "inactive").length;
+            const blocked = docs.filter((c) => c.status === "blocked").length;
+            const withNoShows = docs.filter((c) => (c.noShowCount || 0) > 0).length;
 
             return {
                 total,
@@ -129,8 +85,7 @@ export const ClientsActionService = {
                 activePercentage: total > 0 ? Math.round((active / total) * 100) : 0,
             };
         } catch (error) {
-            console.error("getClientMetrics =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudieron obtener las métricas de clientes");
         }
     },
 
@@ -140,31 +95,18 @@ export const ClientsActionService = {
         limit: number = 5
     ): Promise<ResponseDataPaginated<ClientHistoryEnriched>> {
         try {
-            await mockDelay(400);
-
             if (!idClient) throw new Error("El id del cliente es necesario");
-
-            const historyFiltered = mockClientHistory
-                .filter((item) => item.idClient === idClient)
-                .sort(
-                    (a, b) =>
-                        new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime()
-                )
-                .map<ClientHistoryEnriched>((item) => ({
-                    ...item,
-                    staffName: resolveStaffName(item.idStaff),
-                    serviceName: resolveServiceName(item.idService),
-                    headquarterName: resolveHeadquarterName(item.idHeadquarter),
-                }));
-
+            const response = await apiClient.get<RawClientHistory[]>(
+                `/clients/${idClient}/history`
+            );
+            const normalized = (response.data || []).map(normalizeHistoryItem);
             return makePagination<ClientHistoryEnriched>({
-                items: historyFiltered,
+                items: normalized,
                 page,
                 limit,
             });
         } catch (error) {
-            console.error("getClientHistory =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo obtener el expediente del cliente");
         }
     },
 
@@ -172,146 +114,111 @@ export const ClientsActionService = {
         idAppointment: string
     ): Promise<AppointmentDetailEnriched> {
         try {
-            await mockDelay(350);
-
             if (!idAppointment) throw new Error("El id de la cita es necesario");
-
-            const appointmentFound = mockAppointments.find((a) => a.id === idAppointment);
-            if (!appointmentFound) throw new Error("No se encontró la cita vinculada");
-
-            const servicesSummary =
-                appointmentFound.services
-                    ?.map((s) => (s.quantity > 1 ? `${s.name} (x${s.quantity})` : s.name))
-                    .join(" + ") || "Servicio";
-
-            return {
-                ...appointmentFound,
-                staffName: resolveStaffName(appointmentFound.idStaff),
-                serviceName: servicesSummary,
-                headquarterName: resolveHeadquarterName(appointmentFound.idHeadquarter),
-            };
+            const response = await apiClient.get<AppointmentDetailEnriched>(
+                `/appointments/${idAppointment}`
+            );
+            return response.data;
         } catch (error) {
-            console.error("getAppointmentDetailById =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo obtener el detalle de la cita vinculada");
         }
     },
 
     createClient: async function (clientData: ClientPayload): Promise<Client> {
         try {
-            await mockDelay();
-
             if (!clientData) throw new Error("No se recibió la información del cliente");
-
-            const now = getDateInfo().iso;
-            const newClient: Client = {
-                ...clientData,
-                id: crypto.randomUUID(),
-                idOrganization: clientData.idOrganization || "",
-                createdAt: now,
-                updatedAt: now,
-            };
-
-            mockClients.unshift(newClient);
-            return enrichClientWithStats(newClient);
+            const response = await apiClient.post<Client>(
+                "/clients",
+                buildClientDtoBody(clientData)
+            );
+            return response.data;
         } catch (error) {
-            console.error("createClient =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo registrar el cliente");
         }
     },
 
     updateClient: async function (clientUpdated: ClientPayload): Promise<Client> {
         try {
-            await mockDelay();
-
             if (!clientUpdated || !clientUpdated.id) {
                 throw new Error("No se recibió el id o los datos del cliente");
             }
-
-            const now = getDateInfo().iso;
-            let result: Client | undefined;
-
-            for (let i = 0; i < mockClients.length; i++) {
-                if (mockClients[i].id === clientUpdated.id) {
-                    mockClients[i] = {
-                        ...mockClients[i],
-                        ...clientUpdated,
-                        id: mockClients[i].id,
-                        createdAt: mockClients[i].createdAt,
-                        updatedAt: now,
-                    };
-                    result = mockClients[i];
-                    break;
-                }
-            }
-
-            if (!result) throw new Error("No se encontró el cliente a actualizar");
-            return enrichClientWithStats(result);
+            const response = await apiClient.patch<Client>(
+                `/clients/${clientUpdated.id}`,
+                buildClientDtoBody(clientUpdated)
+            );
+            return response.data;
         } catch (error) {
-            console.error("updateClient =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo actualizar el cliente");
         }
     },
 
-    deleteClient: async function (idClient: string = ""): Promise<Client[]> {
+    deleteClient: async function (idClient: string = ""): Promise<void> {
         try {
-            await mockDelay();
-
-            if (!idClient) {
-                throw new Error("No se recibió el id del cliente");
-            }
-
-            const idx = mockClients.findIndex((c) => c.id === idClient);
-            if (idx !== -1) {
-                mockClients.splice(idx, 1);
-            }
-
-            return [...mockClients];
+            if (!idClient) throw new Error("No se recibió el id del cliente");
+            await apiClient.delete(`/clients/${idClient}`);
         } catch (error) {
-            console.error("deleteClient =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo eliminar el cliente");
         }
     },
 
-    getOrgTags: async function (idOrg?: string): Promise<string[]> {
-        await mockDelay(150);
-        const tagSet = new Set<string>();
-        mockClients
-            .filter((c) => (idOrg ? c.idOrganization === idOrg : true))
-            .forEach((c) => {
-                c.tags?.forEach((t) => tagSet.add(t));
-            });
-        return Array.from(tagSet).sort((a, b) => a.localeCompare(b));
+    getOrgTags: async function (_idOrg?: string): Promise<string[]> {
+        try {
+            const response = await apiClient.get<Array<string | { name: string }>>(
+                "/clients/tags"
+            );
+            return (response.data || []).map((tag) =>
+                typeof tag === "string" ? tag : tag.name
+            );
+        } catch (error) {
+            catchErrorsMsg(error, "No se pudieron obtener las etiquetas");
+        }
     },
 
     addClientHistory: async function (
         entry: ClientHistoryPayload
     ): Promise<ClientHistoryEnriched> {
         try {
-            await mockDelay(400);
-
             if (!entry || !entry.idClient) {
                 throw new Error("La información del expediente es requerida");
             }
 
-            const now = getDateInfo().iso;
-            const newEntry: ClientHistory = {
-                ...entry,
-                id: crypto.randomUUID(),
-                createdAt: now,
-                updatedAt: now,
-            };
+            const attachments = (entry.images || []).map((fileUrl, index) => ({
+                fileUrl,
+                sortOrder: index,
+            }));
 
-            mockClientHistory.unshift(newEntry);
-
-            return {
-                ...newEntry,
-                staffName: resolveStaffName(newEntry.idStaff),
-                serviceName: resolveServiceName(newEntry.idService),
-                headquarterName: resolveHeadquarterName(newEntry.idHeadquarter),
-            };
+            const response = await apiClient.post<RawClientHistory>(
+                `/clients/${entry.idClient}/history`,
+                {
+                    idHeadquarter: entry.idHeadquarter,
+                    ...(entry.idStaff ? { idStaff: entry.idStaff } : {}),
+                    ...(entry.idAppointment ? { idAppointment: entry.idAppointment } : {}),
+                    ...(entry.idService ? { idService: entry.idService } : {}),
+                    title: entry.title.trim(),
+                    description: entry.description.trim(),
+                    notes: entry.notes?.trim() ?? "",
+                    nextVisitRecommendation: entry.nextVisitRecommendation?.trim() ?? "",
+                    ...(entry.performedAt ? { performedAt: entry.performedAt } : {}),
+                    ...(attachments.length > 0 ? { attachments } : {}),
+                }
+            );
+            return normalizeHistoryItem(response.data);
         } catch (error) {
-            console.error("addClientHistory =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo guardar el registro en el expediente");
+        }
+    },
+
+    deleteClientHistory: async function (
+        idClient: string,
+        historyId: string
+    ): Promise<void> {
+        try {
+            if (!idClient || !historyId) {
+                throw new Error("El id del cliente y del registro son requeridos");
+            }
+            await apiClient.delete(`/clients/${idClient}/history/${historyId}`);
+        } catch (error) {
+            catchErrorsMsg(error, "No se pudo eliminar el registro del expediente");
         }
     },
 };

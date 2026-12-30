@@ -33,6 +33,7 @@ import Label from "@/components/form/Label";
 import Select from "@/components/form/select/Select";
 import ErrorMsgInput from "@/components/form/ErrorMsgInput";
 import Button from "@/components/ui/button/Button";
+import Tooltip from "@/components/ui/tooltip/Tooltip";
 import Badge from "@/components/ui/badge/Badge";
 import Checkbox from "@/components/form/input/Checkbox";
 
@@ -81,11 +82,13 @@ const AddOrEditClientModal: React.FC<Props> = ({
         watch,
         getValues,
         setValue,
-        formState: { errors },
+        formState: { errors, isDirty },
     } = useForm<AddUpdateClientData>({
         resolver: zodResolver(AddUpdateClientSchema),
         defaultValues: AddUpdateClientDefault,
     });
+
+    const hasChanges = isDirty;
 
     // MUTATIONS
     const { mutate: saveClient, isPending: isSaving } = useMutation({
@@ -486,21 +489,27 @@ const AddOrEditClientModal: React.FC<Props> = ({
                 {/* Footer acciones */}
                 <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-gray/15 dark:border-white/10">
                     <Button type="button" variant="outline" size="sm" onClick={handleCloseModal}>
-                        Cancelar
+                        {!hasChanges ? "Cerrar" : "Cancelar"}
                     </Button>
-                    <Button type="submit" size="sm" disabled={isSaving}>
-                        {isSaving ? (
-                            <>
-                                <Loader2 className="size-4 animate-spin" />
-                                Guardando...
-                            </>
-                        ) : (
-                            <>
-                                <Save className="size-4" />
-                                {isEditMode ? "Guardar cambios" : "Registrar cliente"}
-                            </>
-                        )}
-                    </Button>
+                    <Tooltip
+                        content={!hasChanges ? "No hay cambios para guardar" : ""}
+                        trigger="hover"
+                        disabled={hasChanges}
+                    >
+                        <Button type="submit" size="sm" disabled={isSaving || !hasChanges}>
+                            {isSaving ? (
+                                <>
+                                    <Loader2 className="size-4 animate-spin" />
+                                    Guardando...
+                                </>
+                            ) : (
+                                <>
+                                    <Save className="size-4" />
+                                    {isEditMode ? "Guardar cambios" : "Registrar cliente"}
+                                </>
+                            )}
+                        </Button>
+                    </Tooltip>
                 </div>
             </form>
         </Modal>

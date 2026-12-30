@@ -3,12 +3,8 @@
 import dynamic from "next/dynamic";
 import type { ApexOptions } from "apexcharts";
 import { BarChart3, PieChart } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { DashboardActionService } from "../services";
-import type { DateRangeFilter } from "@/types/apiTypes";
+import type { DashboardChartsData } from "@/types/apiTypes";
 import type { StatusAppointment } from "@/types/systemTypes";
-import { useHeadquarterStore } from "@/store/useHeadquarterStore";
-import { useUserStore } from "@/store/useUserStore";
 import { useTheme } from "@/context/ThemeContext";
 import Fallback from "@/components/fallbackQuery/Fallback";
 import Skeleton from "@/components/skeleton/Skeleton";
@@ -30,36 +26,15 @@ const STATUS_CHART_COLOR: Record<StatusAppointment, string> = {
 };
 
 interface Props {
-    range: DateRangeFilter;
+    charts?: DashboardChartsData;
+    isLoading: boolean;
+    isError: boolean;
+    refetch: () => void;
 }
 
-const DashboardCharts = ({ range }: Props) => {
-    const { currentHeadquarter } = useHeadquarterStore();
-    const { userInfo } = useUserStore();
+const DashboardCharts = ({ charts, isLoading, isError, refetch }: Props) => {
     const { theme } = useTheme();
     const isDark = theme === "dark";
-
-    const {
-        data: charts,
-        isLoading,
-        isError,
-        refetch,
-    } = useQuery({
-        queryKey: [
-            "dashboard-charts",
-            currentHeadquarter?.id,
-            userInfo?.idOrganization,
-            range.startDate,
-            range.endDate,
-        ],
-        queryFn: () =>
-            DashboardActionService.getDashboardCharts(
-                currentHeadquarter?.id,
-                userInfo?.idOrganization,
-                range
-            ),
-        placeholderData: (previousData) => previousData,
-    });
 
     const textColor = isDark ? "#e2e8f0" : "#0f172a";
     const mutedColor = isDark ? "#94a3b8" : "#64748b";

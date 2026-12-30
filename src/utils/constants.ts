@@ -1,4 +1,5 @@
 import type { Days, StatusClient, SystemPermission } from "@/types/systemTypes";
+import { Settings } from "lucide-react";
 
 export const PREFIX_PATH_ADMIN = "/admin";
 export const PREFIX_PATH_AUTH = "/auth";
@@ -90,6 +91,10 @@ export const SYSTEM_PERMISSIONS = [
     //DASBOARD
     'dashboard:read',
 
+    // ORGANIZACIÓN SETTINGS
+    'organization:read',
+    'organization:update',
+
     // Clientes / Pacientes
     'clients:read',
     'clients:create',
@@ -126,7 +131,7 @@ export const SYSTEM_PERMISSIONS = [
 // ============================================== PERMISOS DEFAULT POR ROL  y CONSTANTES SIMPLES
 export const DEFAULT_HERO_IMAGE = "/images/default-headquarter.webp";
 export const PERMISSIONS_OWNER: SystemPermission[] = [...SYSTEM_PERMISSIONS];
-export const PERMISSIONS_ADMIN: SystemPermission[] = [...SYSTEM_PERMISSIONS];
+export const PERMISSIONS_ADMIN: SystemPermission[] = SYSTEM_PERMISSIONS.filter(p => !p.startsWith('organization'));
 export const PERMISSIONS_EMPLOYEE: SystemPermission[] = [
     // Clientes / Pacientes
     'clients:read',
@@ -175,9 +180,11 @@ export const ROUTES_LINKS = {
     signup_route: `${PREFIX_PATH_AUTH}/signup`,
     forgot_password_route: `${PREFIX_PATH_AUTH}/forgot-password`,
     reset_password_route: `${PREFIX_PATH_AUTH}/reset-password`,
+    fallback_login_route: `/fallback-login`, // para el caso extremo de que por algún motivo, un usuario registrado entre, y no se le hayan asignado sedes de trabajo
     // PANEL ADMIN
-    overlay_route: `${PREFIX_PATH_ADMIN}/overlay`,
     admin_route: `${PREFIX_PATH_ADMIN}`,
+    settings_org_route: `${PREFIX_PATH_ADMIN}/settings/organization`,
+    overlay_route: `${PREFIX_PATH_ADMIN}/overlay`,
     headquarters_route: `${PREFIX_PATH_ADMIN}/headquarters`,
     headquarter_edit_route: (id: string | number) => `${PREFIX_PATH_ADMIN}/headquarters/${id}`,
     headquarter_new_route: `${PREFIX_PATH_ADMIN}/headquarters/new`,

@@ -20,11 +20,15 @@ import {
   UserCircle2,
   FileCheck,
   Building2,
+  KeyRound,
+  ChevronRight,
+  LucideSettings2,
 } from "lucide-react";
 import type { SidebarNavItem } from "@/types/navTypes";
 import { PREFIX_PATH_ADMIN, ROUTES_LINKS } from "@/utils/constants";
 import SelectHeadquarters from "@/components/selectHeadquarters/SelectHeadquarters";
 import AvatarSystem from "@/components/shared/AvatarSystem";
+import Button from "@/components/ui/button/Button";
 
 
 interface NavigationSection {
@@ -44,8 +48,16 @@ const navigationSections: NavigationSection[] = [
         icon: <LayoutDashboard className="h-5 w-5" />,
         path: ROUTES_LINKS.admin_route,
         permissions: ["dashboard:read"],
+      },
+      {
+        key: "organization",
+        label: "Organización",
+        icon: <LucideSettings2 className="h-5 w-5" />,
+        path: ROUTES_LINKS.settings_org_route,
+        permissions: ["organization:read",],
       }
     ],
+
   },
   {
     title: "Gestión",
@@ -100,18 +112,18 @@ const navigationSections: NavigationSection[] = [
   },
   ...(process.env.NODE_ENV === "development"
     ? [
-        {
-          title: "UI",
-          items: [
-            {
-              key: "elements-ui",
-              label: "Elementos UI",
-              icon: <Layers className="h-5 w-5" />,
-              path: `/admin/elements-ui`,
-            },
-          ],
-        },
-      ]
+      {
+        title: "UI",
+        items: [
+          {
+            key: "elements-ui",
+            label: "Elementos UI",
+            icon: <Layers className="h-5 w-5" />,
+            path: `/admin/elements-ui`,
+          },
+        ],
+      },
+    ]
     : []),
 ];
 
@@ -251,6 +263,7 @@ const AppSidebar: React.FC = () => {
       {/* Lista de Navegación con Scroll Suave */}
       {/* LISTA DE ITEMS */}
       <div className="no-scrollbar flex flex-1 flex-col overflow-y-auto px-3 py-4 duration-300 ease-linear">
+
         <nav className="space-y-6" aria-label="Navegación principal">
           {/* SELECT DE SEDES */}
           <SelectHeadquarters />
@@ -264,228 +277,228 @@ const AppSidebar: React.FC = () => {
             if (visibleItems.length === 0) return null;
 
             return (
-            <div key={section.title || sIndex} className="space-y-1.5">
-              {/* Título de Sección o Separador */}
-              {isSidebarVisibleExpanded ? (
-                section.title && (
-                  <h2 className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-gray/70 dark:text-gray/80 uppercase">
-                    {section.title}
-                  </h2>
-                )
-              ) : (
-                <div className="mx-auto my-2.5 h-px w-8 bg-gray-light dark:bg-white/8" />
-              )}
+              <div key={section.title || sIndex} className="space-y-1.5">
+                {/* Título de Sección o Separador */}
+                {isSidebarVisibleExpanded ? (
+                  section.title && (
+                    <h2 className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-gray/70 dark:text-gray/80 uppercase">
+                      {section.title}
+                    </h2>
+                  )
+                ) : (
+                  <div className="mx-auto my-2.5 h-px w-8 bg-gray-light dark:bg-white/8" />
+                )}
 
-              <ul className="flex flex-col gap-1">
-                {visibleItems.map((item) => {
-                  const isSubOpen = !!openSubmenus[item.key];
-                  const hasActiveChild =
-                    item.subItems?.some((sub) => isActive(sub.path)) ?? false;
-                  const itemActive = isActive(item.path) || hasActiveChild;
+                <ul className="flex flex-col gap-1">
+                  {visibleItems.map((item) => {
+                    const isSubOpen = !!openSubmenus[item.key];
+                    const hasActiveChild =
+                      item.subItems?.some((sub) => isActive(sub.path)) ?? false;
+                    const itemActive = isActive(item.path) || hasActiveChild;
 
-                  return (
-                    <li key={item.key} className="relative">
-                      {item.subItems ? (
-                        /* Item con Submenú Desplegable */
-                        <div>
-                          <button
-                            type="button"
-                            onClick={() => handleSubmenuToggle(item.key)}
-                            aria-expanded={isSubOpen}
-                            aria-controls={`submenu-${item.key}`}
-                            className={cn(
-                              "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer",
-                              itemActive
-                                ? "bg-brand/10 text-brand dark:bg-brand/20 dark:text-brand-light font-semibold"
-                                : "text-gray-dark/80 dark:text-light/80 hover:text-gray-dark dark:hover:text-light hover:bg-gray-light/60 dark:hover:bg-white/5",
-                              !isSidebarVisibleExpanded
-                                ? "justify-center h-10 w-10 mx-auto px-0"
-                                : "justify-start"
-                            )}
-                          >
-                            {/* Indicador de barra lateral activo */}
-                            {itemActive && isSidebarVisibleExpanded && (
-                              <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand dark:bg-brand-light" />
-                            )}
-
-                            {/* Icono */}
-                            <span
+                    return (
+                      <li key={item.key} className="relative">
+                        {item.subItems ? (
+                          /* Item con Submenú Desplegable */
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => handleSubmenuToggle(item.key)}
+                              aria-expanded={isSubOpen}
+                              aria-controls={`submenu-${item.key}`}
                               className={cn(
-                                "flex h-5 w-5 shrink-0 items-center justify-center transition-colors",
+                                "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer",
                                 itemActive
-                                  ? "text-brand dark:text-brand-light"
-                                  : "text-gray dark:text-gray-light group-hover:text-gray-dark dark:group-hover:text-light"
+                                  ? "bg-brand/10 text-brand dark:bg-brand/20 dark:text-brand-light font-semibold"
+                                  : "text-gray-dark/80 dark:text-light/80 hover:text-gray-dark dark:hover:text-light hover:bg-gray-light/60 dark:hover:bg-white/5",
+                                !isSidebarVisibleExpanded
+                                  ? "justify-center h-10 w-10 mx-auto px-0"
+                                  : "justify-start"
                               )}
                             >
-                              {item.icon}
-                            </span>
+                              {/* Indicador de barra lateral activo */}
+                              {itemActive && isSidebarVisibleExpanded && (
+                                <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand dark:bg-brand-light" />
+                              )}
 
-                            {/* Label */}
-                            {isSidebarVisibleExpanded && (
-                              <span className="truncate">{item.label}</span>
-                            )}
-
-                            {/* Badge */}
-                            {isSidebarVisibleExpanded && item.badge && (
-                              <span className="ms-auto inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand/15 text-brand dark:bg-brand/25 dark:text-brand-light">
-                                {item.badge}
-                              </span>
-                            )}
-
-                            {/* Chevron Toggle */}
-                            {isSidebarVisibleExpanded && (
-                              <ChevronDown
+                              {/* Icono */}
+                              <span
                                 className={cn(
-                                  "h-4 w-4 shrink-0 transition-transform duration-200 text-gray dark:text-gray-light",
-                                  !item.badge && "ms-auto",
-                                  isSubOpen && "rotate-180 text-brand dark:text-brand-light"
+                                  "flex h-5 w-5 shrink-0 items-center justify-center transition-colors",
+                                  itemActive
+                                    ? "text-brand dark:text-brand-light"
+                                    : "text-gray dark:text-gray-light group-hover:text-gray-dark dark:group-hover:text-light"
                                 )}
-                              />
-                            )}
-
-                            {/* Tooltip flotante en colapsado */}
-                            {!isSidebarVisibleExpanded && (
-                              <div
-                                role="tooltip"
-                                className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 whitespace-nowrap rounded-lg bg-gray-dark px-3 py-1.5 text-xs font-semibold text-white shadow-theme-md opacity-0 transition-all duration-150 group-hover:opacity-100 group-hover:translate-x-0 -translate-x-1.5 dark:bg-light dark:text-gray-dark"
                               >
-                                {item.label}
-                                {hasActiveChild && (
-                                  <span className="ml-1.5 text-brand-light dark:text-brand">
-                                    • Activo
-                                  </span>
-                                )}
-                              </div>
-                            )}
-                          </button>
-
-                          {/* Lista Desplegable con Animación Suave */}
-                          {isSidebarVisibleExpanded && (
-                            <div
-                              id={`submenu-${item.key}`}
-                              ref={(el) => {
-                                subMenuRefs.current[item.key] = el;
-                              }}
-                              className="overflow-hidden transition-all duration-300 ease-in-out"
-                              style={{
-                                maxHeight: isSubOpen
-                                  ? `${subMenuHeight[item.key] || 200}px`
-                                  : "0px",
-                                opacity: isSubOpen ? 1 : 0,
-                              }}
-                            >
-                              <ul className="ms-5 my-1 space-y-1 border-s border-gray-light dark:border-white/10 ps-3">
-                                {item.subItems.map((sub) => {
-                                  const subActive = isActive(sub.path);
-                                  return (
-                                    <li key={sub.key}>
-                                      <Link
-                                        href={sub.path}
-                                        aria-current={subActive ? "page" : undefined}
-                                        className={cn(
-                                          "group/sub flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-brand",
-                                          subActive
-                                            ? "bg-brand/10 text-brand dark:bg-brand/20 dark:text-brand-light font-semibold"
-                                            : "text-gray dark:text-gray-light hover:text-gray-dark dark:hover:text-light hover:bg-gray-light/50 dark:hover:bg-white/4"
-                                        )}
-                                      >
-                                        <div className="flex items-center gap-2 min-w-0">
-                                          <span
-                                            className={cn(
-                                              "h-1.5 w-1.5 rounded-full transition-all duration-200",
-                                              subActive
-                                                ? "bg-brand dark:bg-brand-light scale-125"
-                                                : "bg-gray/60 dark:bg-gray group-hover/sub:bg-gray-dark dark:group-hover/sub:text-light"
-                                            )}
-                                          />
-                                          <span className="truncate">{sub.label}</span>
-                                        </div>
-
-                                        {sub.badge && (
-                                          <span className="ms-2 inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-semibold bg-gray-light text-gray-dark dark:bg-white/10 dark:text-light">
-                                            {sub.badge}
-                                          </span>
-                                        )}
-                                      </Link>
-                                    </li>
-                                  );
-                                })}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        /* Enlace Directo */
-                        item.path && (
-                          <Link
-                            href={item.path}
-                            aria-current={isActive(item.path) ? "page" : undefined}
-                            className={cn(
-                              "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-brand",
-                              isActive(item.path)
-                                ? "bg-brand/10 text-brand dark:bg-brand/20 dark:text-brand-light font-semibold"
-                                : "text-gray-dark/80 dark:text-light/80 hover:text-gray-dark dark:hover:text-light hover:bg-gray-light/60 dark:hover:bg-white/5",
-                              !isSidebarVisibleExpanded
-                                ? "justify-center h-10 w-10 mx-auto px-0"
-                                : "justify-start"
-                            )}
-                          >
-                            {/* Indicador lateral activo */}
-                            {isActive(item.path) && isSidebarVisibleExpanded && (
-                              <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand dark:bg-brand-light" />
-                            )}
-
-                            {/* Icono */}
-                            <span
-                              className={cn(
-                                "relative flex h-5 w-5 shrink-0 items-center justify-center transition-colors",
-                                isActive(item.path)
-                                  ? "text-brand dark:text-brand-light"
-                                  : "text-gray dark:text-gray-light group-hover:text-gray-dark dark:group-hover:text-light"
-                              )}
-                            >
-                              {item.icon}
-
-                              {/* Punto de notificación colapsado si tiene badge */}
-                              {!isSidebarVisibleExpanded && item.badge && (
-                                <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-brand" />
-                              )}
-                            </span>
-
-                            {/* Label */}
-                            {isSidebarVisibleExpanded && (
-                              <span className="truncate">{item.label}</span>
-                            )}
-
-                            {/* Badge */}
-                            {isSidebarVisibleExpanded && item.badge && (
-                              <span className="ms-auto inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand/15 text-brand dark:bg-brand/25 dark:text-brand-light">
-                                {item.badge}
+                                {item.icon}
                               </span>
-                            )}
 
-                            {/* Tooltip flotante en colapsado */}
-                            {!isSidebarVisibleExpanded && (
+                              {/* Label */}
+                              {isSidebarVisibleExpanded && (
+                                <span className="truncate">{item.label}</span>
+                              )}
+
+                              {/* Badge */}
+                              {isSidebarVisibleExpanded && item.badge && (
+                                <span className="ms-auto inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand/15 text-brand dark:bg-brand/25 dark:text-brand-light">
+                                  {item.badge}
+                                </span>
+                              )}
+
+                              {/* Chevron Toggle */}
+                              {isSidebarVisibleExpanded && (
+                                <ChevronDown
+                                  className={cn(
+                                    "h-4 w-4 shrink-0 transition-transform duration-200 text-gray dark:text-gray-light",
+                                    !item.badge && "ms-auto",
+                                    isSubOpen && "rotate-180 text-brand dark:text-brand-light"
+                                  )}
+                                />
+                              )}
+
+                              {/* Tooltip flotante en colapsado */}
+                              {!isSidebarVisibleExpanded && (
+                                <div
+                                  role="tooltip"
+                                  className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 whitespace-nowrap rounded-lg bg-gray-dark px-3 py-1.5 text-xs font-semibold text-white shadow-theme-md opacity-0 transition-all duration-150 group-hover:opacity-100 group-hover:translate-x-0 -translate-x-1.5 dark:bg-light dark:text-gray-dark"
+                                >
+                                  {item.label}
+                                  {hasActiveChild && (
+                                    <span className="ml-1.5 text-brand-light dark:text-brand">
+                                      • Activo
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </button>
+
+                            {/* Lista Desplegable con Animación Suave */}
+                            {isSidebarVisibleExpanded && (
                               <div
-                                role="tooltip"
-                                className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 whitespace-nowrap rounded-lg bg-gray-dark px-3 py-1.5 text-xs font-semibold text-white shadow-theme-md opacity-0 transition-all duration-150 group-hover:opacity-100 group-hover:translate-x-0 -translate-x-1.5 dark:bg-light dark:text-gray-dark"
+                                id={`submenu-${item.key}`}
+                                ref={(el) => {
+                                  subMenuRefs.current[item.key] = el;
+                                }}
+                                className="overflow-hidden transition-all duration-300 ease-in-out"
+                                style={{
+                                  maxHeight: isSubOpen
+                                    ? `${subMenuHeight[item.key] || 200}px`
+                                    : "0px",
+                                  opacity: isSubOpen ? 1 : 0,
+                                }}
                               >
-                                {item.label}
-                                {item.badge && (
-                                  <span className="ml-1.5 rounded-full bg-brand/20 px-1.5 py-0.5 text-[10px] text-brand-light dark:text-brand font-bold">
-                                    {item.badge}
-                                  </span>
-                                )}
+                                <ul className="ms-5 my-1 space-y-1 border-s border-gray-light dark:border-white/10 ps-3">
+                                  {item.subItems.map((sub) => {
+                                    const subActive = isActive(sub.path);
+                                    return (
+                                      <li key={sub.key}>
+                                        <Link
+                                          href={sub.path}
+                                          aria-current={subActive ? "page" : undefined}
+                                          className={cn(
+                                            "group/sub flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                                            subActive
+                                              ? "bg-brand/10 text-brand dark:bg-brand/20 dark:text-brand-light font-semibold"
+                                              : "text-gray dark:text-gray-light hover:text-gray-dark dark:hover:text-light hover:bg-gray-light/50 dark:hover:bg-white/4"
+                                          )}
+                                        >
+                                          <div className="flex items-center gap-2 min-w-0">
+                                            <span
+                                              className={cn(
+                                                "h-1.5 w-1.5 rounded-full transition-all duration-200",
+                                                subActive
+                                                  ? "bg-brand dark:bg-brand-light scale-125"
+                                                  : "bg-gray/60 dark:bg-gray group-hover/sub:bg-gray-dark dark:group-hover/sub:text-light"
+                                              )}
+                                            />
+                                            <span className="truncate">{sub.label}</span>
+                                          </div>
+
+                                          {sub.badge && (
+                                            <span className="ms-2 inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-semibold bg-gray-light text-gray-dark dark:bg-white/10 dark:text-light">
+                                              {sub.badge}
+                                            </span>
+                                          )}
+                                        </Link>
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
                               </div>
                             )}
-                          </Link>
-                        )
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+                          </div>
+                        ) : (
+                          /* Enlace Directo */
+                          item.path && (
+                            <Link
+                              href={item.path}
+                              aria-current={isActive(item.path) ? "page" : undefined}
+                              className={cn(
+                                "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                                isActive(item.path)
+                                  ? "bg-brand/10 text-brand dark:bg-brand/20 dark:text-brand-light font-semibold"
+                                  : "text-gray-dark/80 dark:text-light/80 hover:text-gray-dark dark:hover:text-light hover:bg-gray-light/60 dark:hover:bg-white/5",
+                                !isSidebarVisibleExpanded
+                                  ? "justify-center h-10 w-10 mx-auto px-0"
+                                  : "justify-start"
+                              )}
+                            >
+                              {/* Indicador lateral activo */}
+                              {isActive(item.path) && isSidebarVisibleExpanded && (
+                                <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand dark:bg-brand-light" />
+                              )}
+
+                              {/* Icono */}
+                              <span
+                                className={cn(
+                                  "relative flex h-5 w-5 shrink-0 items-center justify-center transition-colors",
+                                  isActive(item.path)
+                                    ? "text-brand dark:text-brand-light"
+                                    : "text-gray dark:text-gray-light group-hover:text-gray-dark dark:group-hover:text-light"
+                                )}
+                              >
+                                {item.icon}
+
+                                {/* Punto de notificación colapsado si tiene badge */}
+                                {!isSidebarVisibleExpanded && item.badge && (
+                                  <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-brand" />
+                                )}
+                              </span>
+
+                              {/* Label */}
+                              {isSidebarVisibleExpanded && (
+                                <span className="truncate">{item.label}</span>
+                              )}
+
+                              {/* Badge */}
+                              {isSidebarVisibleExpanded && item.badge && (
+                                <span className="ms-auto inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand/15 text-brand dark:bg-brand/25 dark:text-brand-light">
+                                  {item.badge}
+                                </span>
+                              )}
+
+                              {/* Tooltip flotante en colapsado */}
+                              {!isSidebarVisibleExpanded && (
+                                <div
+                                  role="tooltip"
+                                  className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 whitespace-nowrap rounded-lg bg-gray-dark px-3 py-1.5 text-xs font-semibold text-white shadow-theme-md opacity-0 transition-all duration-150 group-hover:opacity-100 group-hover:translate-x-0 -translate-x-1.5 dark:bg-light dark:text-gray-dark"
+                                >
+                                  {item.label}
+                                  {item.badge && (
+                                    <span className="ml-1.5 rounded-full bg-brand/20 px-1.5 py-0.5 text-[10px] text-brand-light dark:text-brand font-bold">
+                                      {item.badge}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </Link>
+                          )
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             );
           })}
         </nav>

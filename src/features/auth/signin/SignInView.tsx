@@ -86,6 +86,7 @@ export default function SignInView() {
                 }
                 reset();
 
+                // PASO 1
                 // Revisar a cuántas sedes pertenece este usuario
                 if (dataUser.idHeadquarters.length >= 2) {
                     setAllHeadquarters(dataUser.idHeadquarters);
@@ -93,7 +94,7 @@ export default function SignInView() {
                 } else if (dataUser.idHeadquarters.length === 1) {
                     handleQuarters(dataUser.idHeadquarters[0]);
                 } else {
-                    Navigate.push(ROUTES_LINKS.admin_route);
+                    Navigate.push(ROUTES_LINKS.fallback_login_route);
                 }
             }
         },

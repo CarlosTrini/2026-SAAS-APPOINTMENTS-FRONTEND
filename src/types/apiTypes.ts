@@ -259,6 +259,14 @@ export interface HeadquarterSummaryItem {
     activeStaff: number;
 }
 
+export interface DashboardSummaryData {
+    kpis: DashboardKpisData;
+    incomeSummary: IncomeSummaryRow[];
+    operations: DashboardOperationsData;
+    charts: DashboardChartsData;
+    headquartersSummary: HeadquarterSummaryItem[];
+}
+
 // ============================================== HEADQUARTERS
 export interface CreateHeadquarterClosurePayload {
     idHeadquarter: string;

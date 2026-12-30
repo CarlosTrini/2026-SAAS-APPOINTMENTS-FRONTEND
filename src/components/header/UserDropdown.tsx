@@ -42,6 +42,9 @@ export default function UserDropdown() {
   // RENDER
   return (
     <div className="relative" ref={dropdownRef}>
+
+
+
       <button
         onClick={toggleDropdown}
         className="dropdown-toggle flex items-center gap-2.5 rounded-xl p-1 sm:pe-2.5 transition-colors hover:bg-light dark:hover:bg-black-light border border-transparent hover:border-gray-light dark:hover:border-gray/30 cursor-pointer"
@@ -73,6 +76,8 @@ export default function UserDropdown() {
           )}
         />
       </button>
+
+
 
       <Dropdown
         isOpen={isOpen}
@@ -129,6 +134,6 @@ export default function UserDropdown() {
           </button>
         </div>
       </Dropdown>
-    </div>
+    </div >
   );
 }

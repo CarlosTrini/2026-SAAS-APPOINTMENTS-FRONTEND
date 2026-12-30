@@ -1,23 +1,9 @@
-// import { apiClient } from "@/lib/axios";
-import { addMinutes, areIntervalsOverlapping, isToday, parseISO } from "date-fns";
+import { apiClient } from "@/lib/axios";
+import { catchErrorsMsg } from "@/lib/api/catchErrorsMsg";
 import type {
-    Appointments,
     AppointmentServiceItem,
-    Payment,
-    PaymentStatusAppointment,
     StatusAppointment,
 } from "@/types/systemTypes";
-import {
-    mockAppointments,
-    mockClients,
-    mockDelay,
-    mockHeadquarters,
-    mockOrganizations,
-    mockPayments,
-    mockServices,
-    mockStaff,
-} from "@/utils/fakeData";
-import { makePagination } from "@/lib/api/paginationApi";
 import type {
     AddPaymentPayload,
     AppointmentEnriched,
@@ -25,363 +11,154 @@ import type {
     AppointmentPayload,
     ResponseDataPaginated,
 } from "@/types/apiTypes";
-import { getDateInfo } from "@/utils/dates";
 
-const formatServicesSummary = (items: AppointmentServiceItem[]): string => {
-    if (!items || items.length === 0) return "Sin servicios";
-    return items
-        .map((item) => (item.quantity > 1 ? `${item.name} (x${item.quantity})` : item.name))
-        .join(" + ");
+type RawAppointmentResponse = AppointmentEnriched & {
+    items?: AppointmentServiceItem[];
 };
 
-// Reconstruye snapshots autoritativos desde el catálogo de servicios (comportamiento del backend real)
-const resolveServiceSnapshots = (items: AppointmentServiceItem[]): {
-    resolvedItems: AppointmentServiceItem[];
-    durationMinutes: number;
-    basePrice: number;
-    finalPrice: number;
-} => {
-    const resolvedItems = items.map((item) => {
-        const catalogService = mockServices.find((s) => s.id === item.idService);
-        const unitPrice = catalogService ? catalogService.price : item.price;
-        const unitDiscount = catalogService ? catalogService.discountPercent : item.discountPercent;
-        const unitDuration = catalogService ? catalogService.durationMinutes : item.durationMinutes;
-        const unitWithDiscount =
-            unitDiscount > 0 ? unitPrice * (1 - unitDiscount / 100) : unitPrice;
-        return {
-            idService: item.idService,
-            name: catalogService ? catalogService.name : item.name,
-            quantity: item.quantity,
-            durationMinutes: unitDuration,
-            price: unitPrice,
-            discountPercent: unitDiscount,
-            finalPrice: Math.round(unitWithDiscount * item.quantity * 100) / 100,
-        };
-    });
+// Normaliza items[] del backend -> services[] para compatibilidad con la UI actual
+const normalizeAppointment = (raw: RawAppointmentResponse): AppointmentEnriched => ({
+    ...raw,
+    services: raw.services ?? raw.items ?? [],
+    payments: raw.payments ?? [],
+});
 
-    const durationMinutes = resolvedItems.reduce(
-        (acc, it) => acc + it.durationMinutes * it.quantity,
-        0
-    );
-    const basePrice = resolvedItems.reduce(
-        (acc, it) => acc + it.price * it.quantity,
-        0
-    );
-    const finalPrice =
-        Math.round(resolvedItems.reduce((acc, it) => acc + it.finalPrice, 0) * 100) / 100;
-
-    return { resolvedItems, durationMinutes, basePrice, finalPrice };
-};
-
-// Deriva amountPaid y paymentStatus desde mockPayments (espejo de vista v_appointment_summaries)
-const derivePaymentSummary = (
-    idAppointment: string,
-    finalPrice: number
-): { payments: Payment[]; amountPaid: number; paymentStatus: PaymentStatusAppointment } => {
-    const payments = mockPayments
-        .filter((pm) => pm.idAppointment === idAppointment)
-        .sort((a, b) => new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime());
-
-    const totalPaid = payments
-        .filter((pm) => pm.kind === "payment")
-        .reduce((acc, pm) => acc + pm.amount, 0);
-    const totalRefunded = payments
-        .filter((pm) => pm.kind === "refund")
-        .reduce((acc, pm) => acc + pm.amount, 0);
-    const amountPaid = Math.round((totalPaid - totalRefunded) * 100) / 100;
-
-    let paymentStatus: PaymentStatusAppointment = "pending";
-    if (totalRefunded > 0 && amountPaid <= 0) {
-        paymentStatus = "refunded";
-    } else if (amountPaid >= finalPrice && totalPaid > 0) {
-        paymentStatus = "paid";
-    } else if (amountPaid > 0) {
-        paymentStatus = "partial";
-    }
-
-    return { payments, amountPaid, paymentStatus };
-};
-
-const enrichAppointment = (appointment: Appointments): AppointmentEnriched => {
-    const client = mockClients.find((c) => c.id === appointment.idClient);
-    const staff = mockStaff.find((s) => s.id === appointment.idStaff);
-    const hq = mockHeadquarters.find((h) => h.id === appointment.idHeadquarter);
-    const { payments, amountPaid, paymentStatus } = derivePaymentSummary(
-        appointment.id,
-        appointment.finalPrice
-    );
-
-    return {
-        ...appointment,
-        amountPaid,
-        paymentStatus,
-        payments,
-        clientName: client ? `${client.name} ${client.lastName}` : "Cliente no encontrado",
-        clientPhone: client?.phone || "",
-        staffName: staff ? `${staff.name} ${staff.lastName}` : "Sin asignar",
-        serviceName: formatServicesSummary(appointment.services),
-        headquarterName: hq?.name || "Sede",
-    };
-};
-
-const hasStaffOverlap = (
-    idStaff: string,
-    startAt: string,
-    endAt?: string,
-    durationMinutes: number = 30,
-    excludeAppointmentId?: string
-): boolean => {
-    const newStart = parseISO(startAt);
-    const newEnd = endAt ? parseISO(endAt) : addMinutes(newStart, durationMinutes || 30);
-
-    return mockAppointments.some((a) => {
-        if (a.id === excludeAppointmentId) return false;
-        if (a.idStaff !== idStaff) return false;
-        if (a.status === "cancelled" || a.status === "no_show") return false;
-
-        try {
-            const existingStart = parseISO(a.startAt);
-            const existingEnd = a.endAt
-                ? parseISO(a.endAt)
-                : addMinutes(existingStart, a.durationMinutes || 30);
-            return areIntervalsOverlapping(
-                { start: newStart, end: newEnd },
-                { start: existingStart, end: existingEnd },
-                { inclusive: false }
-            );
-        } catch {
-            return false;
-        }
-    });
-};
+const mapServicesToDtoItems = (services: AppointmentServiceItem[]) =>
+    (services || []).map((item) => ({
+        idService: item.idService,
+        quantity: Number(item.quantity || 1),
+        discountPercent: Number(item.discountPercent ?? 0),
+    }));
 
 export const AppointmentsActionService = {
     getAllAppointments: async function (
         page: number = 1,
         limit: number = 10,
         idHq?: string,
-        idOrg?: string
+        _idOrg?: string
     ): Promise<ResponseDataPaginated<AppointmentEnriched>> {
-        await mockDelay(400);
         try {
-            const filtered = mockAppointments
-                .filter((a) => {
-                    const matchesHq = idHq ? a.idHeadquarter === idHq : true;
-                    const matchesOrg = idOrg ? a.idOrganization === idOrg : true;
-                    return matchesHq && matchesOrg;
-                })
-                .sort(
-                    (a, b) =>
-                        new Date(b.startAt).getTime() - new Date(a.startAt).getTime()
-                )
-                .map(enrichAppointment);
-
-            return makePagination<AppointmentEnriched>({
-                items: filtered,
-                page,
-                limit,
+            const response = await apiClient.get<
+                ResponseDataPaginated<RawAppointmentResponse>
+            >("/appointments", {
+                params: {
+                    page,
+                    limit,
+                    ...(idHq ? { idHeadquarter: idHq } : {}),
+                },
             });
+
+            return {
+                ...response.data,
+                docs: (response.data.docs || []).map(normalizeAppointment),
+            };
         } catch (error) {
-            console.error("getAllAppointments =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo obtener el listado de citas");
         }
     },
 
     getAppointmentsCalendar: async function (
         idHq?: string,
-        idOrg?: string,
+        _idOrg?: string,
         idStaff?: string
     ): Promise<AppointmentEnriched[]> {
-        await mockDelay(350);
         try {
-            return mockAppointments
-                .filter((a) => {
-                    const matchesHq = idHq ? a.idHeadquarter === idHq : true;
-                    const matchesOrg = idOrg ? a.idOrganization === idOrg : true;
-                    const matchesStaff = idStaff ? a.idStaff === idStaff : true;
-                    return matchesHq && matchesOrg && matchesStaff;
-                })
-                .map(enrichAppointment);
+            const response = await apiClient.get<
+                ResponseDataPaginated<RawAppointmentResponse>
+            >("/appointments", {
+                params: {
+                    page: 1,
+                    limit: 100,
+                    ...(idHq ? { idHeadquarter: idHq } : {}),
+                    ...(idStaff ? { idStaff } : {}),
+                },
+            });
+            return (response.data.docs || []).map(normalizeAppointment);
         } catch (error) {
-            console.error("getAppointmentsCalendar =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudieron obtener las citas del calendario");
         }
     },
 
     getAppointmentMetrics: async function (
         idHq?: string,
-        idOrg?: string
+        _idOrg?: string
     ): Promise<AppointmentMetrics> {
-        await mockDelay(350);
         try {
-            const filtered = mockAppointments.filter((a) => {
-                const matchesHq = idHq ? a.idHeadquarter === idHq : true;
-                const matchesOrg = idOrg ? a.idOrganization === idOrg : true;
-                return matchesHq && matchesOrg;
-            });
-
-            const total = filtered.length;
-            const today = filtered.filter((a) => {
-                try {
-                    return isToday(parseISO(a.startAt));
-                } catch {
-                    return false;
+            const response = await apiClient.get<AppointmentMetrics>(
+                "/appointments/metrics",
+                {
+                    params: {
+                        ...(idHq ? { idHeadquarter: idHq } : {}),
+                    },
                 }
-            }).length;
-
-            const confirmed = filtered.filter(
-                (a) => a.status === "confirmed" || a.status === "in_progress"
-            ).length;
-            const pending = filtered.filter((a) => a.status === "pending").length;
-            const completed = filtered.filter((a) => a.status === "completed").length;
-            const cancelled = filtered.filter(
-                (a) => a.status === "cancelled" || a.status === "no_show"
-            ).length;
-
-            const estimatedRevenue = filtered
-                .filter((a) => a.status !== "cancelled" && a.status !== "no_show")
-                .reduce((acc, a) => acc + a.finalPrice, 0);
-
-            const activePool = total - cancelled;
-            const completionRate =
-                activePool > 0 ? Math.round(((confirmed + completed) / activePool) * 100) : 0;
-
-            return {
-                total,
-                today,
-                confirmed,
-                pending,
-                completed,
-                cancelled,
-                estimatedRevenue,
-                completionRate,
-            };
+            );
+            return response.data;
         } catch (error) {
-            console.error("getAppointmentMetrics =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudieron obtener las métricas de citas");
         }
     },
 
     createAppointment: async function (
         payload: AppointmentPayload
     ): Promise<AppointmentEnriched> {
-        await mockDelay(450);
         try {
             if (!payload) throw new Error("No se recibió la información de la cita");
 
-            const { resolvedItems, durationMinutes, basePrice, finalPrice } =
-                resolveServiceSnapshots(payload.services);
+            const response = await apiClient.post<RawAppointmentResponse>("/appointments", {
+                idHeadquarter: payload.idHeadquarter,
+                idClient: payload.idClient,
+                idStaff: payload.idStaff,
+                startAt: payload.startAt,
+                endAt: payload.endAt ?? null,
+                source: payload.source || "admin",
+                discountPercent: Number(payload.discountPercent ?? 0),
+                notes: payload.notes?.trim() ?? "",
+                rescheduledFromId: payload.rescheduledFromId ?? null,
+                items: mapServicesToDtoItems(payload.services),
+            });
 
-            if (hasStaffOverlap(payload.idStaff, payload.startAt, payload.endAt, durationMinutes)) {
-                throw new Error(
-                    "El colaborador seleccionado ya tiene una cita programada en ese horario"
+            const created = normalizeAppointment(response.data);
+
+            // Si se capturó un anticipo al agendar, registrarlo en /appointments/:id/payments
+            if (payload.initialPaymentAmount && payload.initialPaymentAmount > 0) {
+                const paymentRes = await apiClient.post<RawAppointmentResponse>(
+                    `/appointments/${created.id}/payments`,
+                    {
+                        kind: "payment",
+                        method: payload.initialPaymentMethod || "cash",
+                        amount: Number(payload.initialPaymentAmount),
+                        notes: "Pago inicial al agendar",
+                    }
                 );
+                return normalizeAppointment(paymentRes.data);
             }
 
-            const now = getDateInfo().iso;
-            const org = mockOrganizations.find((o) => o.id === payload.idOrganization);
-            const currency = org?.defaultCurrency || payload.currency || "MXN";
-            const {
-                initialPaymentAmount,
-                initialPaymentMethod,
-                id: _omitId,
-                ...cleanPayload
-            } = payload;
-
-            const newAppointment: Appointments = {
-                ...cleanPayload,
-                id: crypto.randomUUID(),
-                services: resolvedItems,
-                durationMinutes,
-                price: basePrice,
-                discountPercent: cleanPayload.discountPercent ?? 0,
-                finalPrice,
-                currency,
-                cancelledAt: cleanPayload.status === "cancelled" ? now : null,
-                createdAt: now,
-                updatedAt: now,
-            };
-
-            mockAppointments.unshift(newAppointment);
-
-            // Si se registró anticipo / pago inicial al crear, insertarlo en mockPayments
-            if (initialPaymentAmount && initialPaymentAmount > 0) {
-                mockPayments.unshift({
-                    id: crypto.randomUUID(),
-                    idOrganization: newAppointment.idOrganization,
-                    idAppointment: newAppointment.id,
-                    kind: "payment",
-                    method: initialPaymentMethod || "cash",
-                    amount: initialPaymentAmount,
-                    currency,
-                    notes: "Pago inicial al agendar",
-                    paidAt: now,
-                    receivedByStaffId: cleanPayload.createdByStaffId ?? null,
-                    createdAt: now,
-                });
-            }
-
-            return enrichAppointment(newAppointment);
+            return created;
         } catch (error) {
-            console.error("createAppointment =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo agendar la cita");
         }
     },
 
     updateAppointment: async function (
         payload: AppointmentPayload
     ): Promise<AppointmentEnriched> {
-        await mockDelay(400);
         try {
             if (!payload?.id) throw new Error("El id de la cita es requerido");
 
-            const { resolvedItems, durationMinutes, basePrice, finalPrice } =
-                resolveServiceSnapshots(payload.services);
-
-            if (
-                hasStaffOverlap(
-                    payload.idStaff,
-                    payload.startAt,
-                    payload.endAt,
-                    durationMinutes,
-                    payload.id
-                )
-            ) {
-                throw new Error(
-                    "El colaborador ya tiene otra cita empalmada en ese horario"
-                );
-            }
-
-            const now = getDateInfo().iso;
-            const idx = mockAppointments.findIndex((a) => a.id === payload.id);
-            if (idx === -1) throw new Error("No se encontró la cita a actualizar");
-
-            const {
-                initialPaymentAmount: _ipa,
-                initialPaymentMethod: _ipm,
-                ...cleanPayload
-            } = payload;
-
-            mockAppointments[idx] = {
-                ...mockAppointments[idx],
-                ...cleanPayload,
-                id: mockAppointments[idx].id,
-                services: resolvedItems,
-                durationMinutes,
-                price: basePrice,
-                finalPrice,
-                cancelledAt:
-                    cleanPayload.status === "cancelled"
-                        ? mockAppointments[idx].cancelledAt || now
-                        : null,
-                createdAt: mockAppointments[idx].createdAt,
-                updatedAt: now,
-            };
-
-            return enrichAppointment(mockAppointments[idx]);
+            const response = await apiClient.patch<RawAppointmentResponse>(
+                `/appointments/${payload.id}`,
+                {
+                    idStaff: payload.idStaff,
+                    startAt: payload.startAt,
+                    endAt: payload.endAt ?? null,
+                    discountPercent: Number(payload.discountPercent ?? 0),
+                    notes: payload.notes?.trim() ?? "",
+                    items: mapServicesToDtoItems(payload.services),
+                }
+            );
+            return normalizeAppointment(response.data);
         } catch (error) {
-            console.error("updateAppointment =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo actualizar la cita");
         }
     },
 
@@ -390,29 +167,20 @@ export const AppointmentsActionService = {
         status: StatusAppointment,
         cancellationReason?: string
     ): Promise<AppointmentEnriched> {
-        await mockDelay(300);
         try {
-            const idx = mockAppointments.findIndex((a) => a.id === idAppointment);
-            if (idx === -1) throw new Error("No se encontró la cita");
-
-            const now = getDateInfo().iso;
-
-            mockAppointments[idx] = {
-                ...mockAppointments[idx],
-                status,
-                cancellationReason:
-                    status === "cancelled"
-                        ? cancellationReason || mockAppointments[idx].cancellationReason
-                        : undefined,
-                cancelledAt: status === "cancelled" ? now : null,
-                updatedAt: now,
-            };
-
-            // Nota 3FN: noShowCount y lastVisitAt se derivan automáticamente en ClientsActionService (v_client_stats)
-            return enrichAppointment(mockAppointments[idx]);
+            if (!idAppointment) throw new Error("El id de la cita es requerido");
+            const response = await apiClient.patch<RawAppointmentResponse>(
+                `/appointments/${idAppointment}/status`,
+                {
+                    status,
+                    ...(cancellationReason?.trim()
+                        ? { cancellationReason: cancellationReason.trim() }
+                        : {}),
+                }
+            );
+            return normalizeAppointment(response.data);
         } catch (error) {
-            console.error("updateAppointmentStatus =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo actualizar el estatus de la cita");
         }
     },
 
@@ -420,91 +188,57 @@ export const AppointmentsActionService = {
         idAppointment: string,
         services: AppointmentServiceItem[]
     ): Promise<AppointmentEnriched> {
-        await mockDelay(300);
         try {
             if (!idAppointment) throw new Error("El id de la cita es requerido");
             if (!services || services.length === 0) {
                 throw new Error("La cita debe incluir al menos un servicio");
             }
 
-            const idx = mockAppointments.findIndex((a) => a.id === idAppointment);
-            if (idx === -1) throw new Error("No se encontró la cita");
-
-            const { resolvedItems, durationMinutes, basePrice, finalPrice } =
-                resolveServiceSnapshots(services);
-
-            const newEndAt = mockAppointments[idx].endAt
-                ? addMinutes(
-                      parseISO(mockAppointments[idx].startAt),
-                      durationMinutes
-                  ).toISOString()
-                : undefined;
-
-            mockAppointments[idx] = {
-                ...mockAppointments[idx],
-                services: resolvedItems,
-                durationMinutes,
-                endAt: newEndAt,
-                price: basePrice,
-                finalPrice,
-                updatedAt: getDateInfo().iso,
-            };
-
-            return enrichAppointment(mockAppointments[idx]);
+            const response = await apiClient.patch<RawAppointmentResponse>(
+                `/appointments/${idAppointment}`,
+                {
+                    items: mapServicesToDtoItems(services),
+                }
+            );
+            return normalizeAppointment(response.data);
         } catch (error) {
-            console.error("updateAppointmentServices =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudieron actualizar los servicios de la cita");
         }
     },
 
     addAppointmentPayment: async function (
         payload: AddPaymentPayload
     ): Promise<AppointmentEnriched> {
-        await mockDelay(300);
         try {
             if (!payload.idAppointment) throw new Error("El id de la cita es requerido");
             if (!payload.amount || payload.amount <= 0) {
                 throw new Error("El monto debe ser mayor a 0");
             }
 
-            const apt = mockAppointments.find((a) => a.id === payload.idAppointment);
-            if (!apt) throw new Error("No se encontró la cita");
-
-            const now = getDateInfo().iso;
-            const newPayment: Payment = {
-                id: crypto.randomUUID(),
-                idOrganization: payload.idOrganization || apt.idOrganization,
-                idAppointment: apt.id,
-                kind: payload.kind,
-                method: payload.method,
-                amount: Math.round(payload.amount * 100) / 100,
-                currency: payload.currency || apt.currency || "MXN",
-                reference: payload.reference?.trim() || undefined,
-                notes: payload.notes?.trim() || undefined,
-                paidAt: now,
-                receivedByStaffId: payload.receivedByStaffId ?? null,
-                createdAt: now,
-            };
-
-            mockPayments.unshift(newPayment);
-            return enrichAppointment(apt);
+            const response = await apiClient.post<RawAppointmentResponse>(
+                `/appointments/${payload.idAppointment}/payments`,
+                {
+                    kind: payload.kind || "payment",
+                    method: payload.method,
+                    amount: Number(payload.amount),
+                    ...(payload.reference?.trim()
+                        ? { reference: payload.reference.trim() }
+                        : {}),
+                    ...(payload.notes?.trim() ? { notes: payload.notes.trim() } : {}),
+                }
+            );
+            return normalizeAppointment(response.data);
         } catch (error) {
-            console.error("addAppointmentPayment =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo registrar el pago");
         }
     },
 
     deleteAppointment: async function (idAppointment: string): Promise<void> {
-        await mockDelay(350);
         try {
             if (!idAppointment) throw new Error("No se recibió el id de la cita");
-            const idx = mockAppointments.findIndex((a) => a.id === idAppointment);
-            if (idx !== -1) {
-                mockAppointments.splice(idx, 1);
-            }
+            await apiClient.delete(`/appointments/${idAppointment}`);
         } catch (error) {
-            console.error("deleteAppointment =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo eliminar la cita");
         }
     },
 };

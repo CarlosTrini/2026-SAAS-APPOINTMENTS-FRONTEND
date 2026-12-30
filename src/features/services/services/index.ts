@@ -1,202 +1,151 @@
-// import { apiClient } from "@/lib/axios";
+import { apiClient } from "@/lib/axios";
+import { catchErrorsMsg } from "@/lib/api/catchErrorsMsg";
 import type { Service, ServiceCategory } from "@/types/systemTypes";
-import { mockDelay, mockOrganizations, mockServiceCategories, mockServices } from "@/utils/fakeData";
-import { makePagination } from "@/lib/api/paginationApi";
 import type {
     CreateServiceCategoryPayload,
     ResponseDataPaginated,
     ServiceMetrics,
     ServicePayload,
 } from "@/types/apiTypes";
-import { getDateInfo } from "@/utils/dates";
+
+type RawServiceResponse = Service & {
+    isAvailable?: boolean;
+    imageUrl?: string | null;
+    categoryName?: string | null;
+};
+
+// Normaliza ServiceResponseDto del backend (isAvailable -> available, imageUrl -> image)
+const normalizeServiceResponse = (raw: RawServiceResponse): Service => ({
+    ...raw,
+    available: raw.available ?? raw.isAvailable ?? true,
+    image: raw.image ?? raw.imageUrl ?? undefined,
+    category: raw.category ?? raw.categoryName ?? undefined,
+});
+
+// Construye body estrictamente permitido por CreateServiceDto / UpdateServiceDto (forbidNonWhitelisted)
+const buildServiceDtoBody = (data: ServicePayload): Record<string, unknown> => ({
+    name: data.name.trim(),
+    description: data.description?.trim() ?? "",
+    categoryId: data.categoryId || null,
+    price: Number(data.price),
+    discountPercent: Number(data.discountPercent ?? 0),
+    durationMinutes: Number(data.durationMinutes),
+    imageUrl: data.image?.trim() ?? "",
+    isAvailable: Boolean(data.available),
+    idHeadquarters: data.idHeadquarters || [],
+    idStaff: data.idStaff || [],
+    ...(data.priceOverrides ? { priceOverrides: data.priceOverrides } : {}),
+});
 
 export const ServicesActionService = {
     getAllServices: async function (
         page: number = 1,
         limit: number = 10,
-        idHq: string,
-        idOrg?: string
+        idHq?: string,
+        _idOrg?: string
     ): Promise<ResponseDataPaginated<Service>> {
-        await mockDelay();
         try {
-            // 1. Filtrar por sede (y organización si se proporciona)
-            const servicesFiltered = mockServices.filter((service) => {
-                const matchesHq = idHq ? service.idHeadquarters.includes(idHq) : true;
-                const matchesOrg = idOrg ? service.idOrganization === idOrg : true;
-                return matchesHq && matchesOrg;
-            });
+            const response = await apiClient.get<ResponseDataPaginated<RawServiceResponse>>(
+                "/services",
+                {
+                    params: {
+                        page,
+                        limit,
+                        ...(idHq ? { idHeadquarter: idHq } : {}),
+                    },
+                }
+            );
 
-            // 2. Paginar
-            return makePagination<Service>({
-                items: servicesFiltered,
-                page,
-                limit,
-            });
+            return {
+                ...response.data,
+                docs: (response.data.docs || []).map(normalizeServiceResponse),
+            };
         } catch (error) {
-            console.error("getAllServices =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo obtener el listado de servicios");
         }
     },
 
     getServiceById: async function (id: string): Promise<Service> {
         try {
-            await mockDelay();
-
             if (!id) throw new Error("El id del servicio es necesario");
-
-            const serviceFound = mockServices.find((s) => s.id === id);
-
-            if (!serviceFound) throw new Error("No se ha encontrado este servicio");
-
-            return serviceFound;
+            const response = await apiClient.get<RawServiceResponse>(`/services/${id}`);
+            return normalizeServiceResponse(response.data);
         } catch (error) {
-            console.error("getServiceById =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo obtener el detalle del servicio");
         }
     },
 
-    getServiceCategories: async function (idOrg?: string): Promise<ServiceCategory[]> {
-        await mockDelay(200);
-        return mockServiceCategories
-            .filter((c) => (idOrg ? c.idOrganization === idOrg : true))
-            .sort((a, b) => a.sortOrder - b.sortOrder);
+    getServiceCategories: async function (_idOrg?: string): Promise<ServiceCategory[]> {
+        try {
+            const response = await apiClient.get<ServiceCategory[]>("/services/categories");
+            return response.data;
+        } catch (error) {
+            catchErrorsMsg(error, "No se pudieron obtener las categorías de servicios");
+        }
     },
 
     createServiceCategory: async function (
         payload: CreateServiceCategoryPayload
     ): Promise<ServiceCategory> {
-        await mockDelay(250);
-        const cleanName = payload.name.trim();
-        if (!cleanName) throw new Error("Ingresa el nombre de la categoría");
+        try {
+            const cleanName = payload.name.trim();
+            if (!cleanName) throw new Error("Ingresa el nombre de la categoría");
 
-        const existing = mockServiceCategories.find(
-            (c) =>
-                c.idOrganization === payload.idOrganization &&
-                c.name.toLowerCase() === cleanName.toLowerCase()
-        );
-        if (existing) return existing;
-
-        const newCat: ServiceCategory = {
-            id: crypto.randomUUID(),
-            idOrganization: payload.idOrganization,
-            name: cleanName,
-            sortOrder: mockServiceCategories.length + 1,
-        };
-        mockServiceCategories.push(newCat);
-        return newCat;
+            const response = await apiClient.post<ServiceCategory>("/services/categories", {
+                name: cleanName,
+            });
+            return response.data;
+        } catch (error) {
+            catchErrorsMsg(error, "No se pudo crear la categoría");
+        }
     },
 
-    getServiceMetrics: async function (idHq: string): Promise<ServiceMetrics> {
+    getServiceMetrics: async function (_idHq?: string): Promise<ServiceMetrics> {
         try {
-            await mockDelay();
-
-            const servicesFiltered = idHq
-                ? mockServices.filter((s) => s.idHeadquarters.includes(idHq))
-                : mockServices;
-
-            const total = servicesFiltered.length;
-            const available = servicesFiltered.filter((s) => s.available).length;
-            const unavailable = total - available;
-            const withDiscount = servicesFiltered.filter(
-                (s) => s.discountPercent > 0
-            ).length;
-            const averagePrice =
-                total > 0
-                    ? Math.round(
-                        servicesFiltered.reduce((acc, s) => acc + s.price, 0) / total
-                    )
-                    : 0;
-
-            return {
-                total,
-                available,
-                unavailable,
-                withDiscount,
-                averagePrice,
-                availablePercentage: total > 0 ? Math.round((available / total) * 100) : 0,
-            };
+            const response = await apiClient.get<ServiceMetrics>("/services/metrics");
+            return response.data;
         } catch (error) {
-            console.error("getServiceMetrics =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudieron obtener las métricas de servicios");
         }
     },
 
     createService: async function (serviceData: ServicePayload): Promise<Service> {
         try {
-            await mockDelay();
-
-
             if (!serviceData) throw new Error("No se recibió la información del servicio");
-
-            const now = getDateInfo().iso;
-            const idOrg = serviceData.idOrganization || "";
-            const org = mockOrganizations.find((o) => o.id === idOrg);
-            const matchedCat = serviceData.categoryId
-                ? mockServiceCategories.find((c) => c.id === serviceData.categoryId)
-                : undefined;
-            const newService: Service = {
-                ...serviceData,
-                id: crypto.randomUUID(),
-                idOrganization: idOrg,
-                categoryId: matchedCat?.id ?? serviceData.categoryId ?? null,
-                category: matchedCat?.name || serviceData.category,
-                currency: org?.defaultCurrency || serviceData.currency || "MXN",
-                createdAt: now,
-                updatedAt: now,
-            };
-
-            mockServices.unshift(newService);
-            return newService;
+            const response = await apiClient.post<RawServiceResponse>(
+                "/services",
+                buildServiceDtoBody(serviceData)
+            );
+            return normalizeServiceResponse(response.data);
         } catch (error) {
-            console.error("createService =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo registrar el servicio");
         }
     },
 
-    updateService: async function (serviceUpdated: ServicePayload): Promise<Service[]> {
+    updateService: async function (serviceUpdated: ServicePayload): Promise<Service> {
         try {
-            await mockDelay();
-
             if (!serviceUpdated || !serviceUpdated.id) {
                 throw new Error("No se recibió el id o los datos del servicio");
             }
-
-            const now = getDateInfo().iso;
-            const updatedMockServices = mockServices.map((s) => {
-                if (s.id === serviceUpdated.id) {
-                    return {
-                        ...s,
-                        ...serviceUpdated,
-                        id: s.id,
-                        createdAt: s.createdAt,
-                        updatedAt: now,
-                    };
-                }
-                return s;
-            });
-
-            return updatedMockServices;
+            const response = await apiClient.patch<RawServiceResponse>(
+                `/services/${serviceUpdated.id}`,
+                buildServiceDtoBody(serviceUpdated)
+            );
+            return normalizeServiceResponse(response.data);
         } catch (error) {
-            console.error("updateService =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo actualizar el servicio");
         }
     },
 
     deleteService: async function (
         idService: string = "",
-        idHq: string = ""
-    ): Promise<Service[]> {
+        _idHq?: string
+    ): Promise<void> {
         try {
-            await mockDelay();
-
-            if (!idService || !idHq) {
-                throw new Error("No se recibió el id del servicio o de la sede");
-            }
-
-            return mockServices.filter((s) => s.id !== idService);
+            if (!idService) throw new Error("No se recibió el id del servicio");
+            await apiClient.delete(`/services/${idService}`);
         } catch (error) {
-            console.error("deleteService =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo eliminar el servicio");
         }
     },
 };

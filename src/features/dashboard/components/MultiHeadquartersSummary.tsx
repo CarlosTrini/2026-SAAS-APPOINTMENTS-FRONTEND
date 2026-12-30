@@ -2,10 +2,8 @@
 
 import Link from "next/link";
 import { ArrowRight, Building2, Calendar, DollarSign, Users } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { DashboardActionService } from "../services";
+import type { HeadquarterSummaryItem } from "@/types/apiTypes";
 import type { StatusHeadquarter } from "@/types/headquarters";
-import { useUserStore } from "@/store/useUserStore";
 import { useHeadquarterStore } from "@/store/useHeadquarterStore";
 import { ROUTES_LINKS } from "@/utils/constants";
 import { translageStatusHeadquarters } from "@/utils/systemCatalogs";
@@ -20,21 +18,15 @@ const HQ_STATUS_COLOR: Record<StatusHeadquarter, "success" | "error" | "warning"
     maintenance: "warning",
 };
 
-const MultiHeadquartersSummary = () => {
-    const { userInfo } = useUserStore();
-    const { currentHeadquarter } = useHeadquarterStore();
+interface Props {
+    summary: HeadquarterSummaryItem[];
+    isLoading: boolean;
+    isError: boolean;
+    refetch: () => void;
+}
 
-    const {
-        data: summary = [],
-        isLoading,
-        isError,
-        refetch,
-    } = useQuery({
-        queryKey: ["dashboard-headquarters-summary", userInfo?.idOrganization],
-        queryFn: () =>
-            DashboardActionService.getHeadquartersSummary(userInfo?.idOrganization),
-        placeholderData: (previousData) => previousData,
-    });
+const MultiHeadquartersSummary = ({ summary, isLoading, isError, refetch }: Props) => {
+    const { currentHeadquarter } = useHeadquarterStore();
 
     // Solo mostramos la comparativa multi-sede cuando la organización cuenta con más de 1 sede
     if (!isLoading && !isError && summary.length <= 1) {

@@ -1,148 +1,89 @@
-// import { apiClient } from "@/lib/axios";
+import { apiClient } from "@/lib/axios";
+import { catchErrorsMsg } from "@/lib/api/catchErrorsMsg";
 import type { ProfileResponse, UpdateProfilePayload } from "@/types/apiTypes";
-import type { EffectiveStaffStatus, Staff } from "@/types/systemTypes";
-import {
-    mockDelay,
-    mockHeadquarters,
-    mockOrganizations,
-    mockStaff,
-    mockStaffTimeOff,
-} from "@/utils/fakeData";
-import { getDateInfo } from "@/utils/dates";
-
-// Construye la respuesta completa del perfil con estado efectivo y nombres de org/sedes
-const buildProfileResponse = (staff: Staff): ProfileResponse => {
-    const now = Date.now();
-    const activeTimeOff =
-        mockStaffTimeOff.find((t) => {
-            if (t.idStaff !== staff.id) return false;
-            const start = new Date(t.startsAt).getTime();
-            const end = new Date(t.endsAt).getTime();
-            return now >= start && now < end;
-        }) || null;
-
-    const effectiveStatus: EffectiveStaffStatus =
-        staff.status === "active" && activeTimeOff ? activeTimeOff.type : staff.status;
-
-    const organization = mockOrganizations.find((o) => o.id === staff.idOrganization);
-    const headquartersNames = staff.idHeadquarters
-        .map((hqId) => mockHeadquarters.find((h) => h.id === hqId)?.name)
-        .filter((name): name is string => Boolean(name));
-
-    const { password: _omitPassword, ...safeStaff } = staff;
-
-    return {
-        ...safeStaff,
-        effectiveStatus,
-        currentTimeOff: activeTimeOff,
-        organizationName: organization?.name || "Organización",
-        headquartersNames,
-    };
-};
 
 export const ProfileActionService = {
-    getMyProfile: async function (idStaff: string): Promise<ProfileResponse> {
-        await mockDelay(350);
+    getMyProfile: async function (_idStaff?: string): Promise<ProfileResponse> {
         try {
-            if (!idStaff) throw new Error("No se encontró la sesión del usuario");
-
-            const staffFound = mockStaff.find((s) => s.id === idStaff);
-            if (!staffFound) throw new Error("No se encontró la información de tu perfil");
-
-            return buildProfileResponse(staffFound);
+            const response = await apiClient.get<ProfileResponse>("/profile/me");
+            return response.data;
         } catch (error) {
-            console.error("getMyProfile =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo obtener la información de tu perfil");
         }
     },
 
     updateMyProfile: async function (
         payload: UpdateProfilePayload
     ): Promise<ProfileResponse> {
-        await mockDelay(400);
         try {
-            if (!payload || !payload.id) {
-                throw new Error("No se recibió la información completa del perfil");
+            if (!payload) {
+                throw new Error("No se recibió la información del perfil");
             }
 
-            const idx = mockStaff.findIndex((s) => s.id === payload.id);
-            if (idx === -1) throw new Error("No se encontró el perfil a actualizar");
-
-            const now = getDateInfo().iso;
-            const { password: _newPassword, ...restPayload } = payload;
-
-            // Con backend real: si payload.password viene con valor, el servidor actualiza staff.password_hash
-            mockStaff[idx] = {
-                ...mockStaff[idx],
-                ...restPayload,
-                id: mockStaff[idx].id,
-                idOrganization: mockStaff[idx].idOrganization,
-                name: restPayload.name.trim(),
-                lastName: restPayload.lastName.trim(),
-                email: restPayload.email.trim(),
-                phone: restPayload.phone.trim(),
-                emergencyContactName: restPayload.emergencyContactName?.trim() || undefined,
-                emergencyContactPhone: restPayload.emergencyContactPhone?.trim() || undefined,
-                street: restPayload.street.trim(),
-                city: restPayload.city.trim(),
-                state: restPayload.state.trim(),
-                zipCode: restPayload.zipCode.trim(),
-                createdAt: mockStaff[idx].createdAt,
-                updatedAt: now,
+            // Solo enviamos campos permitidos por UpdateProfileDto (forbidNonWhitelisted: true)
+            const body: Record<string, unknown> = {
+                name: payload.name.trim(),
+                lastName: payload.lastName.trim(),
+                email: payload.email.trim(),
+                phone: payload.phone.trim(),
+                emergencyContactName: payload.emergencyContactName?.trim() ?? "",
+                emergencyContactPhone: payload.emergencyContactPhone?.trim() ?? "",
+                street: payload.street.trim(),
+                city: payload.city.trim(),
+                state: payload.state.trim(),
+                zipCode: payload.zipCode.trim(),
+                countryCode: payload.countryCode,
             };
 
-            return buildProfileResponse(mockStaff[idx]);
+            if (payload.password?.trim()) {
+                body.password = payload.password.trim();
+            }
+
+            const response = await apiClient.patch<ProfileResponse>("/profile/me", body);
+            return response.data;
         } catch (error) {
-            console.error("updateMyProfile =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo actualizar tu perfil");
         }
     },
 
-    // Verifica el correo del colaborador autenticado (en backend real: POST /profile/verify-email)
-    verifyMyEmail: async function (idStaff: string): Promise<ProfileResponse> {
-        await mockDelay(400);
+    // Solicita verificación de correo y refresca el perfil actualizado
+    verifyMyEmail: async function (_idStaff?: string): Promise<ProfileResponse> {
         try {
-            if (!idStaff) throw new Error("No se encontró la sesión del usuario");
-
-            const idx = mockStaff.findIndex((s) => s.id === idStaff);
-            if (idx === -1) throw new Error("No se encontró el perfil a verificar");
-
-            mockStaff[idx] = {
-                ...mockStaff[idx],
-                emailVerified: true,
-                updatedAt: getDateInfo().iso,
-            };
-
-            return buildProfileResponse(mockStaff[idx]);
+            await apiClient.post<{ message: string }>("/profile/me/verify-email");
+            const profileRes = await apiClient.get<ProfileResponse>("/profile/me");
+            return profileRes.data;
         } catch (error) {
-            console.error("verifyMyEmail =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo solicitar la verificación de tu correo");
         }
     },
 
-    // Actualiza la foto de perfil (en backend real: POST /profile/avatar con FormData)
+    // Actualiza la foto de perfil (acepta File vía multipart/form-data o URL en JSON)
     updateMyAvatar: async function (
-        idStaff: string,
-        imageUrl: string
+        _idStaff: string,
+        imageOrFile: string | File
     ): Promise<ProfileResponse> {
-        await mockDelay(350);
         try {
-            if (!idStaff) throw new Error("No se encontró la sesión del usuario");
-            if (!imageUrl) throw new Error("No se recibió ninguna imagen válida");
+            if (!imageOrFile) {
+                throw new Error("No se recibió ninguna imagen válida");
+            }
 
-            const idx = mockStaff.findIndex((s) => s.id === idStaff);
-            if (idx === -1) throw new Error("No se encontró el perfil a actualizar");
+            if (imageOrFile instanceof File) {
+                const formData = new FormData();
+                formData.append("file", imageOrFile);
+                const response = await apiClient.post<ProfileResponse>(
+                    "/profile/me/avatar",
+                    formData,
+                    { headers: { "Content-Type": "multipart/form-data" } }
+                );
+                return response.data;
+            }
 
-            mockStaff[idx] = {
-                ...mockStaff[idx],
-                image: imageUrl,
-                updatedAt: getDateInfo().iso,
-            };
-
-            return buildProfileResponse(mockStaff[idx]);
+            const response = await apiClient.post<ProfileResponse>("/profile/me/avatar", {
+                imageUrl: imageOrFile,
+            });
+            return response.data;
         } catch (error) {
-            console.error("updateMyAvatar =>", error);
-            throw error;
+            catchErrorsMsg(error, "No se pudo actualizar tu foto de perfil");
         }
     },
 };

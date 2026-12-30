@@ -36,7 +36,6 @@ import { useUserStore } from "@/store/useUserStore";
 import { useHeadquarterStore } from "@/store/useHeadquarterStore";
 import { useOrganizationStore } from "@/store/useOrganizationStore";
 import { ROUTES_LINKS } from "@/utils/constants";
-import { mockDelay } from "@/utils/fakeData";
 
 import Fallback from "@/components/fallbackQuery/Fallback";
 import Skeleton from "@/components/skeleton/Skeleton";
@@ -49,6 +48,7 @@ import Switch from "@/components/form/switch/Switch";
 import DropzoneComponent from "@/components/form/drops/DropZone";
 import ErrorMsgInput from "@/components/form/ErrorMsgInput";
 import Button from "@/components/ui/button/Button";
+import Tooltip from "@/components/ui/tooltip/Tooltip";
 import Badge from "@/components/ui/badge/Badge";
 import Alert from "@/components/ui/alert/Alert";
 
@@ -197,8 +197,7 @@ const AddOrEditServices = ({ idServices, isNewServices = false }: Props) => {
         mutationKey: ["services-add-view"],
         mutationFn: (data: AddUpdateServicesData) =>
             ServicesActionService.createService(data),
-        onSuccess: async () => {
-            await mockDelay(1200);
+        onSuccess: () => {
             navigate.push(ROUTES_LINKS.services_route);
         },
         onError: (err: any) => {
@@ -210,7 +209,7 @@ const AddOrEditServices = ({ idServices, isNewServices = false }: Props) => {
     const {
         handleSubmit,
         register,
-        formState: { errors },
+        formState: { errors, isDirty },
         getValues,
         setValue,
         watch,
@@ -223,6 +222,8 @@ const AddOrEditServices = ({ idServices, isNewServices = false }: Props) => {
         },
         values: serviceInfo,
     });
+
+    const hasChanges = isDirty || files.length > 0;
 
     const { mutate: handleAddCategory, isPending: isAddingCategory } = useMutation({
         mutationKey: ["services-create-category"],
@@ -763,25 +764,31 @@ const AddOrEditServices = ({ idServices, isNewServices = false }: Props) => {
                                 typeButton="secondary"
                                 size="md"
                             >
-                                Cancelar
+                                {!hasChanges ? "Regresar" : "Cancelar"}
                             </Button>
                         </Link>
-                        <Button
-                            disabled={isSubmitting}
-                            type="submit"
-                            variant="solid"
-                            typeButton="primary"
-                            size="md"
-                            startIcon={
-                                isSubmitting ? (
-                                    <Loader2 className="size-4 animate-spin" />
-                                ) : (
-                                    <Save className="size-4" />
-                                )
-                            }
+                        <Tooltip
+                            content={!hasChanges ? "No hay cambios para guardar" : ""}
+                            trigger="hover"
+                            disabled={hasChanges}
                         >
-                            {isCreationMode ? "Registrar Servicio" : "Guardar Cambios"}
-                        </Button>
+                            <Button
+                                disabled={isSubmitting || !hasChanges}
+                                type="submit"
+                                variant="solid"
+                                typeButton="primary"
+                                size="md"
+                                startIcon={
+                                    isSubmitting ? (
+                                        <Loader2 className="size-4 animate-spin" />
+                                    ) : (
+                                        <Save className="size-4" />
+                                    )
+                                }
+                            >
+                                {isCreationMode ? "Registrar Servicio" : "Guardar Cambios"}
+                            </Button>
+                        </Tooltip>
                     </div>
 
                     {errors?.idOrganization?.message && (

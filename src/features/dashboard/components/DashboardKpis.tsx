@@ -6,46 +6,21 @@ import {
     DollarSign,
     Users,
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { DashboardActionService } from "../services";
-import type { DateRangeFilter } from "@/types/apiTypes";
-import { useHeadquarterStore } from "@/store/useHeadquarterStore";
-import { useUserStore } from "@/store/useUserStore";
+import type { DashboardKpisData } from "@/types/apiTypes";
 import { formatCurrency } from "@/utils/utils";
 import Fallback from "@/components/fallbackQuery/Fallback";
 import Skeleton from "@/components/skeleton/Skeleton";
 import Badge from "@/components/ui/badge/Badge";
 
 interface Props {
-    range: DateRangeFilter;
+    kpis?: DashboardKpisData;
+    isLoading: boolean;
+    isError: boolean;
+    refetch: () => void;
     periodLabel: string;
 }
 
-const DashboardKpis = ({ range, periodLabel }: Props) => {
-    const { currentHeadquarter } = useHeadquarterStore();
-    const { userInfo } = useUserStore();
-
-    const {
-        data: kpis,
-        isLoading,
-        isError,
-        refetch,
-    } = useQuery({
-        queryKey: [
-            "dashboard-kpis",
-            currentHeadquarter?.id,
-            userInfo?.idOrganization,
-            range.startDate,
-            range.endDate,
-        ],
-        queryFn: () =>
-            DashboardActionService.getDashboardKpis(
-                currentHeadquarter?.id,
-                userInfo?.idOrganization,
-                range
-            ),
-        placeholderData: (previousData) => previousData,
-    });
+const DashboardKpis = ({ kpis, isLoading, isError, refetch, periodLabel }: Props) => {
 
     const LoaderKpis = () => (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" aria-hidden={true}>
